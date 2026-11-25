@@ -2,7 +2,7 @@
 
 import re
 from .boolean_banks import BooleanConfig, word_bit, word_object, validate_operand
-from .model import address
+from .model import OUTPUT_BANKS, address, output_index
 from .numeric import boolean
 
 DECLARATIONS = ("plc::BooleanContext", "plc::BooleanWord")
@@ -68,7 +68,7 @@ def prepare(owner, tree, walk, reserved, reserved_words):
                 reserved_words.add(index)
         else:
             kind,index = address(arg)
-            if kind not in ("M", "I0.", "Q0.", "S", "constant"):
+            if kind not in ("M", "I0.", *OUTPUT_BANKS, "S", "constant"):
                 owner.error(node,"use the configured native resource's typed methods for block properties")
             if kind == "M":
                 if index >= (owner.bit_count or 1024):
@@ -102,12 +102,14 @@ def declaration(owner,node,guard,global_scope):
 def operand(owner,node,action=None):
     arg = text(owner,node)
     from .il import bit_operand
-    bit_operand(arg, action is not None and not (arg.startswith("%S") and arg[2:].isdigit()))
+    bit_operand(arg, action is not None and not (arg.startswith("%S") and arg[2:].isdigit()),
+                program=owner.lower.program)
     validate_operand(owner.lower.program,arg,action)
     if arg.startswith("%I0.") and ":" not in arg:
         owner.inputs.setdefault(int(arg[4:]), arg)
-    elif arg.startswith("%Q0.") and ":" not in arg:
-        owner.output(int(arg[4:]))
+    elif arg[1:4] in OUTPUT_BANKS and ":" not in arg:
+        bank, channel = address(arg)
+        owner.output(output_index(bank, channel))
     return arg
 
 

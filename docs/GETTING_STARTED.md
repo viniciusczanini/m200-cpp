@@ -72,11 +72,11 @@ Compilation stages the artifacts before replacing an earlier compiler output. An
 ./m200c inspect output/blink/program.m200.json
 ```
 
-`check` compiles and runs native C++ for the original source and reconstructed source, then compares both 16-output traces with the IL executor. It therefore executes local native code: use source files you trust. The command is not a sandbox or a general security verifier.
+`check` compiles and runs native C++ for the original source and reconstructed source, then compares both output traces with the IL executor. It therefore executes local native code: use source files you trust. The command is not a sandbox or a general security verifier.
 
 A successful result reports `local_differential_checks_passed`, the frame count, and both output comparisons. Official-editor and physical-PLC validation remain separate. The command does not compare every internal word or flag; the specialized regression and stress suites perform additional observations.
 
-`simulate` returns one array of 16 boolean outputs per frame. `inspect` reports resources, configuration, and limitations without executing the program.
+`simulate` returns 16 boolean outputs per frame for an unexpanded controller and 32 when the [TM3DQ16T profile](#tm3dq16t-expansion) is active. `inspect` reports resources, configuration, and limitations without executing the program.
 
 A trace is a JSON array of scan frames:
 
@@ -111,6 +111,25 @@ For your own configuration, substitute `--template path/to/your-tm200ce40t.smbp`
 The parser is conservative: even an authentic blank template may contain defaults the tool does not yet recognize. Unknown active objects, tasks, execution attributes, ambiguous duplicate fields, and unsupported format variants are refused rather than silently discarded. Such a refusal may be an importer gap, not an invalid official project.
 
 Some locally implemented operations intentionally cannot be exported yet. Examples include indexed-bit functional-level mapping, timer-option contexts beyond separate retentive TON/TOF or dynamic TON at a one-second base and actual Man21 profile, and several Modbus graphical variants. Ordinary 10 ms timer serialization is supported. See the [export gates](ARCHITECTURE.md#project-format-and-export-gates).
+
+### TM3DQ16T expansion
+
+Add the TM3DQ16T in the first local expansion position in Machine Expert Basic, with the module required, normal digital mode and default fallback. Save the project and use it as the template. The editor records the screw/spring variants as `TM3DQ16T/G`. A [project saved by the editor](../tests/fixtures/official_tm200ce40t_tm3dq16t.smbp) is available for local tests.
+
+| C++ channel in `plc::output` and `plc::output_state` | Native address |
+| --- | --- |
+| 0–15 | `%Q0.0`–`%Q0.15`, built into the controller |
+| 16–31 | `%Q1.0`–`%Q1.15`, on the expansion |
+
+The Boolean address APIs also accept individual Q1 channels under this profile. Packed output instructions and special I/O features still use their existing supported profiles. The compiler rejects other expansion topologies and the use of Q1 channels without the module.
+
+```sh
+./m200c compile show.cpp --template m200-with-tm3dq16t.smbp -o output/show
+./m200c check show.cpp --template m200-with-tm3dq16t.smbp --trace show-trace.json
+./m200c simulate output/show/program.m200.json --trace show-trace.json
+```
+
+Treat the first sixteen booleans in each trace as the controller bank and the next sixteen as the module bank. When recompiling audit C++ from a decompiled expansion project, pass the saved configuration sidecar as `--template`.
 
 ## 6. Reverse the actual program
 
@@ -155,7 +174,7 @@ The detailed [official validation plan](validation/WINDOWS.md) records the accep
 | Command | Input and result |
 |---|---|
 | `compile SOURCE -o DIR [--template PROJECT]` | Restricted C++ → artifacts; optional SMBP candidate |
-| `check SOURCE --trace TRACE` | Original C++ / IL / reconstructed C++ output comparison |
+| `check SOURCE --trace TRACE [--template PROJECT]` | Original C++ / IL / reconstructed C++ output comparison |
 | `simulate PROGRAM --trace TRACE` | Local execution of program JSON or supported SMBP |
 | `inspect PROGRAM` | Resource/configuration report for program JSON or supported SMBP |
 | `decompile PROGRAM -o SOURCE` | Reconstruct audit C++; preserve SMBP configuration in a sidecar |

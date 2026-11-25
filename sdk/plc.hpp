@@ -10,7 +10,8 @@ class TimerState;
 namespace detail {
 inline bool boolean_system_external(int);
 inline bool inputs[24] = {};
-inline bool outputs[16] = {};
+inline bool outputs[32] = {};
+inline int output_count = 16;
 inline bool memory[1024] = {};
 inline unsigned long long now_ms = 0;
 inline bool first_scan = true;
@@ -47,8 +48,14 @@ inline bool timer_used[255] = {};
 inline int claim_timer(int index){if(index<0||index>=255||timer_used[index])__builtin_trap();timer_used[index]=true;if(timer_next_index<=index)timer_next_index=index+1;return index;}
 }
 inline bool input(int n) { return detail::inputs[n]; }
-inline void output(int n, bool v) { detail::outputs[n] = v; }
-inline bool output_state(int n) { return detail::outputs[n]; }
+inline void output(int n, bool v) {
+    if (n < 0 || n >= detail::output_count) __builtin_trap();
+    detail::outputs[n] = v;
+}
+inline bool output_state(int n) {
+    if (n < 0 || n >= detail::output_count) __builtin_trap();
+    return detail::outputs[n];
+}
 inline bool read_m(int n) { return detail::memory[n]; }
 inline bool input_rising(int n){if(n<0||n>=24)__builtin_trap();return detail::input_rise[n];}
 inline bool input_falling(int n){if(n<0||n>=24)__builtin_trap();return detail::input_fall[n];}

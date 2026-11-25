@@ -1,0 +1,10 @@
+{
+  "source": "Local Schneider editor save after adding the first mandatory TM3DQ16T/G in normal mode",
+  "editor": "EcoStruxure Machine Expert Basic 1.4 build 484",
+  "target": "TM200CE40T",
+  "file": "official_tm200ce40t_tm3dq16t.smbp",
+  "sha256": "a78c097ff9a0edd6925c53315a01246b342ffaf65571ae0a753bc81bc147e050",
+  "bytes": 90004,
+  "hardware_template_sha256": "df5a293169d062d54b9d1f37909f15476cb7841d300c9b01a39c23ccd2924fbf",
+  "scope": "Offline editor acquisition, with no simulator or physical PLC execution"
+}

@@ -7,11 +7,12 @@ import tempfile
 from pathlib import Path
 
 from .frontend import SDK
-from .model import fail
+from .model import Program, fail
 from .timer_lifecycle import EVENT_CODES
 
 
-def run_native(source, frames):
+def run_native(source, frames, *, tm3dq16t=False):
+    output_count = Program(tm3dq16t=tm3dq16t).output_count
     compiler = os.environ.get("M200_CLANG") or shutil.which("clang++")
     if not compiler:
         fail("clang++ not found")
@@ -37,6 +38,7 @@ bool read_unsigned(unsigned& value){
 #define PLC_NATIVE
 #include "%s"
 int main(){
+  plc::detail::output_count=%d;
   unsigned dt; unsigned value; unsigned event;
   while(_M200NativeHarness::read_unsigned(dt)){
     if(!_M200NativeHarness::read_unsigned(event))return 2;
@@ -50,13 +52,13 @@ int main(){
     if(plc::detail::timer_running){
       plc::detail::begin_scan();scan();plc::detail::first_scan=false;
     }
-    for(int i=0;i<16;++i)_M200NativeHarness::putchar(plc::detail::outputs[i]?'1':'0');
+    for(int i=0;i<plc::detail::output_count;++i)_M200NativeHarness::putchar(plc::detail::outputs[i]?'1':'0');
     _M200NativeHarness::putchar('\\n');
     plc::detail::timer_advance_time(dt);
   }
 }
 """
-            % str(source)
+            % (str(source), output_count)
         )
         result = subprocess.run(
             [
@@ -104,7 +106,7 @@ int main(){
             fail("native reference execution failed")
         values = result.stdout.splitlines()
         if len(values) != len(frames) or any(
-            len(v) != 16 or set(v) - {"0", "1"} for v in values
+            len(v) != output_count or set(v) - {"0", "1"} for v in values
         ):
             fail("invalid native output")
         return [[x == "1" for x in v] for v in values]

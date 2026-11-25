@@ -77,6 +77,7 @@ This is **restricted C++**, not a general-purpose C++ runtime. The supported lan
 | | Current status |
 |---|---|
 | **Controller target** | Schneider Electric **Modicon Easy M200 TM200CE40T**; 24 built-in digital inputs, 16 transistor outputs, Ethernet. [Product details](https://www.se.com/in/en/product/TM200CE40T/controller-modicon-m200-40-io-transistor-source-ethernet/). |
+| **Digital expansion** | One TM3DQ16T in position 1, configured in the project template. Adds 16 individually addressable outputs. [Setup and channel mapping](docs/GETTING_STARTED.md#tm3dq16t-expansion). |
 | **Project format** | Supported `.smbp` projects for **EcoStruxure Machine Expert Basic**, generated using an authentic project template for this exact target. |
 | **Other controllers** | Not supported or validated yet, including other M200 variants. Sharing a product family or editor does not establish compatibility. |
 | **Local tools** | Python 3.9+ and Clang with C++17 support. The recorded development environment is macOS with Apple Clang; other environments require their own checks. |

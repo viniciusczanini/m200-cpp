@@ -1,6 +1,9 @@
 import re
 from dataclasses import asdict, dataclass, field
 
+OUTPUT_BANK_SIZE = 16
+OUTPUT_BANKS = ("Q0.", "Q1.")
+
 SYSTEM_RESETS = frozenset(("%S17", "%S18", "%S20"))
 
 
@@ -10,6 +13,15 @@ class CompileError(ValueError):
 
 def fail(message):
     raise CompileError("M200-E: " + message)
+
+
+def output_address(index):
+    bank, channel = divmod(index, OUTPUT_BANK_SIZE)
+    return f"%{OUTPUT_BANKS[bank]}{channel}"
+
+
+def output_index(bank, channel):
+    return OUTPUT_BANKS.index(bank) * OUTPUT_BANK_SIZE + channel
 
 
 @dataclass
@@ -51,6 +63,13 @@ class Program:
     shift_bit_registers: dict = field(default_factory=dict)
     step_counters: dict = field(default_factory=dict)
     drums: dict = field(default_factory=dict)
+    tm3dq16t: bool = False
+
+    @property
+    def output_count(self):
+        if type(self.tm3dq16t) is not bool:
+            fail("invalid TM3DQ16T hardware profile")
+        return OUTPUT_BANK_SIZE * (2 if self.tm3dq16t else 1)
 
     def as_dict(self):
         result = {
@@ -63,6 +82,8 @@ class Program:
             "communications": {k: v.to_dict() for k, v in self.communications.items()},
             "counters": {str(k): asdict(v) for k, v in self.counters.items()},
         }
+        if self.output_count > OUTPUT_BANK_SIZE:
+            result["tm3dq16t"] = True
         if self.constants:
             result["constants"] = {str(k): v for k, v in self.constants.items()}
         if self.subroutines:
@@ -103,6 +124,7 @@ class Program:
             "shift_bit_registers",
             "step_counters",
             "drums",
+            "tm3dq16t",
             *(("subroutines",) if data.get("format") == "m200-cpp-il-v2" else ()),
         }:
             fail("unknown program JSON fields")
@@ -183,6 +205,9 @@ class Program:
                 }:
                     fail("invalid subroutine JSON definition")
                 subroutines[int(key)] = SubroutineDefinition(**value)
+        tm3dq16t = data.get("tm3dq16t", False)
+        if type(tm3dq16t) is not bool:
+            fail("invalid TM3DQ16T hardware profile")
         raw_constants = data.get("constants", {})
         if not isinstance(raw_constants, dict) or any(not isinstance(k, str) or re.fullmatch(r"0|[1-9][0-9]*", k) is None for k in raw_constants):
             fail("invalid constant image JSON")
@@ -211,6 +236,7 @@ class Program:
             shift_bit_registers=configurations_from_json(data.get("shift_bit_registers", {}), "SBR"),
             step_counters=configurations_from_json(data.get("step_counters", {}), "SC"),
             drums=configurations_from_json(data.get("drums", {}), "DR"),
+            tm3dq16t=tm3dq16t,
         )
 
 
@@ -263,18 +289,18 @@ def address(text, writable=False):
         return "M", base
     if text in ("0", "1") and not writable:
         return ("constant", int(text))
-    m = re.fullmatch(r"%(I0\.|Q0\.|M|S)([0-9]+)", text)
+    m = re.fullmatch(r"%(I0\.|Q[01]\.|M|S)([0-9]+)", text)
     if not m:
         fail("unsupported bit address: " + text)
     kind, number = m.group(1), int(m.group(2))
-    limits = {"I0.": 24, "Q0.": 16, "M": 1024, "S": 160}
+    limits = {"I0.": 24, "M": 1024, "S": 160, **dict.fromkeys(OUTPUT_BANKS, OUTPUT_BANK_SIZE)}
     if number >= limits[kind]:
         fail("address outside target range: " + text)
     if kind == "S":
         from .boolean_banks import system_bit
 
         system_bit(number, "ST" if writable else None)
-    if writable and kind not in ("M", "Q0.", "S"):
+    if writable and kind not in ("M", *OUTPUT_BANKS, "S"):
         fail("address is read-only: " + text)
     return kind, number
 

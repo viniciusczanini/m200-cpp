@@ -2,17 +2,18 @@
 
 import re
 
+from .model import OUTPUT_BANK_SIZE, output_address
 
-Q = re.compile(r"%Q0\.(\d+)(?::(\d+))?")
+Q = re.compile(r"%Q([01])\.(\d+)(?::(\d+))?")
 ASSIGN = re.compile(r"\[\s*(%Q0\.\d+(?::\d+)?)\s*:=\s*(.*?)\s*\]")
 
 
 def refs(text):
-    return {
-        i
-        for m in Q.finditer(text)
-        for i in range(int(m[1]), int(m[1]) + int(m[2] or 1))
-    }
+    result = set()
+    for bank, channel, count in Q.findall(text):
+        start = int(bank) * OUTPUT_BANK_SIZE + int(channel)
+        result.update(range(start, start + int(count or 1)))
+    return result
 
 
 def initialization(rungs, channels, constants):
@@ -67,12 +68,13 @@ def reset_rungs(channels):
     while remaining:
         start = min(remaining)
         count = 1
-        if start % 8 == 0:
-            while count < 16 and start + count in remaining:
+        # Packed output operations remain limited to the native bank.
+        if start < OUTPUT_BANK_SIZE and start % 8 == 0:
+            while start + count < OUTPUT_BANK_SIZE and start + count in remaining:
                 count += 1
         if count > 1:
             result.append(["LD %S13", f"[%Q0.{start}:{count}:=0]"])
         else:
-            result.append(["LD %S13", f"R %Q0.{start}"])
+            result.append(["LD %S13", "R " + output_address(start)])
         remaining -= set(range(start, start + count))
     return result

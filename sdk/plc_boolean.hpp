@@ -98,9 +98,20 @@ inline bool boolean_access(const char* text,bool write,bool value,bool reset=fal
     }
     int n=boolean_decimal(p);
     if(bank=='I'||bank=='Q'){
-        if(n!=0||*p++!='.')__builtin_trap();n=boolean_decimal(p);if(*p||n>=(bank=='I'?24:16))__builtin_trap();
-        if(bank=='I'){if(write)__builtin_trap();return inputs[n];}
-        bool old=outputs[n];if(write)outputs[n]=value;return old;
+        int module=n;
+        if(*p++!='.')__builtin_trap();
+        int channel=boolean_decimal(p);
+        if(*p)__builtin_trap();
+        if(bank=='I'){
+            if(write||module!=0||channel>=24)__builtin_trap();
+            return inputs[channel];
+        }
+        if(module>1||channel>=16)__builtin_trap();
+        int index=module*16+channel;
+        if(index>=output_count)__builtin_trap();
+        bool old=outputs[index];
+        if(write)outputs[index]=value;
+        return old;
     }
     if(*p)__builtin_trap();
     if(bank=='M'){if(n>=(bit_memory_limit?bit_memory_limit:1024))__builtin_trap();bool old=memory[n];if(write)memory[n]=value;return old;}

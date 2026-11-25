@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .lower import Lowerer
 from .model import (
+    output_address,
     address,
     fail,
     timer_config,
@@ -89,7 +90,7 @@ def source_location(node):
 
 
 class Frontend:
-    def __init__(self, tree, path):
+    def __init__(self, tree, path, *, tm3dq16t=False):
         self.path = path
         self.nodes = {n["id"]: n for n in walk(tree) if "id" in n}
         self.qualified = {}
@@ -281,6 +282,7 @@ class Frontend:
                     reserved.add(self.index(args[2], 1024, n))
         boolean_frontend.prepare(self, tree, walk, reserved, reserved_words)
         self.lower = Lowerer(reserved, reserved_words)
+        self.lower.program.tm3dq16t = tm3dq16t
         if self.constant_count is not None:
             self.lower.program.metadata["constant_words"] = self.constant_count
         boolean_frontend.attach(self)
@@ -497,7 +499,7 @@ class Frontend:
 
     def output(self, index):
         if index not in self.outputs:
-            self.outputs[index] = f"%Q0.{index}"
+            self.outputs[index] = output_address(index)
         return self.outputs[index]
 
     def array_constant(self, node):
@@ -775,7 +777,7 @@ class Frontend:
             if name == "plc::input":
                 return self.input(self.index(args[0], 24, node))
             if name == "plc::output_state":
-                return self.output(self.index(args[0], 16, node))
+                return self.output(self.index(args[0], self.lower.program.output_count, node))
             if name == "plc::read_m":
                 return "%M" + str(self.index(args[0], 1024, node))
             if name == "plc::system":
@@ -1555,7 +1557,7 @@ class Frontend:
                 self.lower.assign(target, value, guard)
                 return
             if name == "plc::output":
-                target = self.output(self.index(args[0], 16, node))
+                target = self.output(self.index(args[0], self.lower.program.output_count, node))
             elif name == "plc::write_m":
                 target = "%M" + str(self.index(args[0], 1024, node))
             elif name.removeprefix("plc::") in WRITES:
@@ -1717,6 +1719,7 @@ class Frontend:
                 continue
             saved = (self.lower, self.inputs, self.outputs, self.active)
             self.lower = Lowerer(self.lower.used)
+            self.lower.program.tm3dq16t = saved[0].program.tm3dq16t
             self.inputs = {}
             self.outputs = {}
             self.active = [f["id"]]
@@ -1819,7 +1822,7 @@ class Frontend:
         return self.lower.storage.finalize(self.lower.program, self.lower.constants)
 
 
-def compile_source(path):
+def compile_source(path, *, tm3dq16t=False):
     path = Path(path).resolve()
     compiler = os.environ.get("M200_CLANG") or shutil.which("clang++")
     if not compiler:
@@ -1839,7 +1842,7 @@ def compile_source(path):
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
     if result.returncode:
         fail("Clang rejected C++:\n" + result.stderr)
-    program = Frontend(json.loads(result.stdout), path).compile()
+    program = Frontend(json.loads(result.stdout), path, tm3dq16t=tm3dq16t).compile()
     if program.subroutines:
         # Compile every registered leaf, including unused ones, through the same
         # closed context validator before returning a supposedly compiled IR.

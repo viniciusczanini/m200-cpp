@@ -35,7 +35,7 @@ labels do not authorize restarting work or extend the current priority scope.
 | P3 | Native program structure: subroutines, tasks/events, UDF/UDFB and Grafcet | Compiler lane | Stateless SR C++/SDK/VM/reverse/import/export integrated with 684 passing tests; native export supports one leaf section2 at actual Man21 | Stateful leaves, broader native layouts and remaining task/UDF/Grafcet support |
 | P3 | Numeric gaps: native expressions, constant tables, float/system flags and error recovery | Compiler lane | Queued | Supported domains and flags from sources, independent oracles, real editor/simulator tests |
 | P3 | Remaining native blocks: registers, drum/SBR/SC, RTC/schedule and PID | Library lane | Primary research complete; exact CE40T FIFO/LIFO IL diagnostics saved/fresh-reopened No error; bounded FIFO/LIFO runtime and FIFO reset/held-edge collisions observed; canonical graph codec passed587 tests; two self-status trials observed; remaining call-history/state/lifecycle gates queued | Complete operands/configuration semantics, roundtrip and runtime checks |
-| P3 | Hardware functions: FC/HSC, PWM/PLS/PTO/motion, expansion I/O and lifecycle | Hardware-profile lane | Queued | Authentic configurations, resource conflicts and diagnostics; physical tests remain pending access |
+| P3 | Hardware functions: FC/HSC, PWM/PLS/PTO/motion, expansion I/O and lifecycle | Hardware-profile lane | Individual TM3DQ16T outputs supported for the first mandatory normal module; generated 32-channel project accepted in the editor and exercised in the official simulator | Other expansion profiles, resource conflicts and diagnostics; physical tests remain pending access |
 
 ## Prepared GUI cases
 

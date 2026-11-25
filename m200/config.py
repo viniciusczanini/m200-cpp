@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from .model import fail
+from .model import OUTPUT_BANK_SIZE, fail
 from .counter_xml import read_configs as read_counters
 from .register_xml import read_registers
 from .sequence_xml import read_sequences
@@ -172,7 +172,7 @@ def check_bits(node, kind, capacity):
         seen.add(index)
 
 
-def check_io(node, entry, prefix, capacity):
+def check_io(node, entry, prefix, capacity, *, canonical_index=False):
     fields(node, {entry})
     seen = set()
     for io in node:
@@ -186,17 +186,20 @@ def check_io(node, entry, prefix, capacity):
             scalar(c)
             if c.tag in defaults and c.text != defaults[c.tag]:
                 fail("non-default input filtering/latch is not implemented: " + c.tag)
+        raw_index = io.findtext("Index", "-1")
         try:
-            index = int(io.findtext("Index", "-1"))
+            index = int(raw_index)
         except ValueError:
             fail("invalid I/O index")
         if (
             not 0 <= index < capacity
+            or (canonical_index and raw_index != str(index))
             or index in seen
             or io.findtext("Address") != prefix + str(index)
         ):
             fail("invalid or duplicate I/O descriptor")
         seen.add(index)
+    return seen
 
 
 def inactive_pulse_outputs(node):
@@ -402,6 +405,95 @@ def ethernet(node):
                     fail("active EtherNet/IP assembly is unsupported")
 
 
+# The reference and metadata below are written by Machine Expert Basic for
+# the screw/spring PNP variants. The observed first expansion has XML index 0
+# and I/O address bank 1.
+TM3DQ16T_FIELDS = {
+    "Index": "0", "InputNb": "0", "OutputNb": "0", "Kind": "0",
+    "Reference": "TM3DQ16T/G", "HardwareId": "129",
+    "Consumption5V": "20", "Consumption24V": "16", "IsExpander": "false",
+    "IsOptionnal": "false", "DIOFunctionalMode": "DIOFunctionalModeNormal",
+    "HoldupTime": "10",
+}
+TM3DQ16T_EMPTY = {
+    "DigitalInputs", "AnalogInputs", "AnalogInputsStatus", "AnalogOutputs",
+    "AnalogOutputsStatus", "HighSpeedCounters", "PulseTrainOutputs",
+}
+
+TM3DQ16T_TECH_ZERO = (
+    "Compatibility FastCounterMax FourInputsEventTask GrafcetBitsMax "
+    "InternalRamStart LabelsMax LfRegistersMax MemoryConstantWordsMax "
+    "MemoryWordsMax NumRelays NumRelaysMax NumTransistorsMax PidAmountMax "
+    "PlcNumberSysBits PlcNumberSysWords PlcStartAddrSysBits PlcType TimersMax "
+    "AnalogInputPrecision AnalogOutputPrecision StepCountersMax CountersMax "
+    "DrumsMax ExternalRamSize ExternalRamSizeWithDisplay ExternalRamStart "
+    "InternalRamAppStart InternalRamSize InternalBitsMax InternalEepromSize "
+    "MetadataAreaSize ScheduleBlocksMax ShiftBitRegistersMax SubroutinesMax "
+    "NumberOf1MsTimerBase UdfbInstanceMax UdfMax UdfObjectsMax"
+).split()
+TM3DQ16T_PTO_ZERO = (
+    "McPowerPtoMax McMoveVelPtoMax McMoveRelPtoMax McMoveAbsPtoMax McHomePtoMax "
+    "McSetPosPtoMax McStopPtoMax McHaltPtoMax McReadActVelPtoMax "
+    "McReadActPosPtoMax McReadStsPtoMax McReadMotionStatePtoMax "
+    "McReadAxisErrorPtoMax McResetPtoMax McTouchProbePtoMax McAbortTriggerPtoMax "
+    "McReadParPtoMax McWriteParPtoMax McMotionTaskPtoMax"
+).split()
+TM3DQ16T_COM_ZERO = (
+    "ReadVarBasicMax WriteVarBasicMax WriteReadVarBasicMax SendRecvMsgBasicMax "
+    "SendRecvSmsMax"
+).split()
+TM3DQ16T_TECH_FIELDS = {
+    **dict.fromkeys(TM3DQ16T_TECH_ZERO, "0"),
+    "NumTransistors": str(OUTPUT_BANK_SIZE),
+    "SupportDoubleWord": "false",
+    "SupportEvents": "false",
+    "SupportFloatingPoint": "false",
+}
+
+
+def require_values(node, expected, *, containers=()):
+    if node is None:
+        fail("missing TM3DQ16T hardware configuration")
+    if (node.text or "").strip() or {c.tag for c in node} != set(expected) | set(containers):
+        fail("unsupported TM3DQ16T hardware profile: " + node.tag)
+    for child in node:
+        if child.tag in expected:
+            scalar(child)
+            if child.text != expected[child.tag]:
+                fail("unsupported TM3DQ16T hardware value: " + child.tag)
+
+
+def validate_extensions(node):
+    if not len(node):
+        empty(node)
+        return
+    if (node.text or "").strip() or len(node) != 1 or node[0].tag != "ModuleExtensionObject":
+        fail("only one TM3DQ16T in expansion position 1 is supported")
+    module = node[0]
+    require_values(
+        module, TM3DQ16T_FIELDS,
+        containers=TM3DQ16T_EMPTY | {"TechnicalConfiguration", "DigitalOutputs"},
+    )
+    for tag in TM3DQ16T_EMPTY:
+        empty(module.find(tag))
+    technical = module.find("TechnicalConfiguration")
+    require_values(technical, TM3DQ16T_TECH_FIELDS, containers=("PtoConfiguration", "ComConfiguration"))
+    require_values(technical.find("PtoConfiguration"), dict.fromkeys(TM3DQ16T_PTO_ZERO, "0"))
+    require_values(technical.find("ComConfiguration"), dict.fromkeys(TM3DQ16T_COM_ZERO, "0"))
+    outputs = module.find("DigitalOutputs")
+    outputs_seen = check_io(
+        outputs, "DiscretOutput", "%Q1.", OUTPUT_BANK_SIZE, canonical_index=True,
+    )
+    if outputs_seen != set(range(OUTPUT_BANK_SIZE)):
+        fail("TM3DQ16T must declare all 16 outputs from %Q1.0 to %Q1.15")
+
+
+def has_tm3dq16t(root):
+    """Call after validating configuration; a nonempty extension is this profile."""
+    extensions = root.find("HardwareConfiguration/Plc/Extensions")
+    return extensions is not None and len(extensions) != 0
+
+
 def configuration(root):
     unique_tree(root)
     hw = root.find("HardwareConfiguration")
@@ -445,7 +537,9 @@ def configuration(root):
                         fail("unproven serial IOScanner mode")
                 else:
                     empty(c)
-        elif part.tag in ("Extensions", "SerialLineConfiguration"):
+        elif part.tag == "Extensions":
+            validate_extensions(part)
+        elif part.tag == "SerialLineConfiguration":
             empty(part)
         elif part.tag in plc_metadata:
             scalar(part)

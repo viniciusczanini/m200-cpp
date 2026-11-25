@@ -3,7 +3,7 @@ from .rtc import cpp_read as rtc_cpp_read, cpp_write as rtc_cpp_write, reference
 import json
 import re
 
-from .model import address, fail
+from .model import OUTPUT_BANKS, address, fail, output_index
 from .subroutine_contexts import decoded_rung, static_operand_view, context_view
 from .timers import reference as timer_reference
 from .registers import (
@@ -110,10 +110,11 @@ def read_cpp(arg):
     kind, n = address(arg)
     if kind == "constant":
         return "true" if n else "false"
+    if kind in OUTPUT_BANKS:
+        return "plc::output_state(%d)" % output_index(kind, n)
     return {
         "M": "plc::read_m",
         "I0.": "plc::input",
-        "Q0.": "plc::output_state",
         "S": "plc::system",
     }[kind] + "(%d)" % n
 
@@ -151,7 +152,9 @@ def write_cpp(arg, value):
     kind, n = address(arg, True)
     if kind == "S":
         return "plc::write_bit(" + _boolean_address_literal(arg) + "," + value + ");"
-    return ("plc::write_m" if kind == "M" else "plc::output") + "(%d, %s);" % (n, value)
+    if kind in OUTPUT_BANKS:
+        return "plc::output(%d, %s);" % (output_index(kind, n), value)
+    return "plc::write_m(%d, %s);" % (n, value)
 
 
 def to_cpp(program, *, _local_context=False):

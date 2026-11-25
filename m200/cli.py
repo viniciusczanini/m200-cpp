@@ -12,7 +12,7 @@ from .frontend import compile_source
 from .il import Machine, validate, validate_frames
 from .model import CompileError, Program, fail
 from .native import run_native
-from .project import load_project, write_project
+from .project import load_project, template_tm3dq16t, write_project
 from .reverse import to_cpp
 from .jsonio import loads
 from .capabilities import summary as capability_summary, catalogue, lookup
@@ -286,6 +286,8 @@ def report(program):
             "Communication endpoints must be configured explicitly; successful local Modbus exchanges do not establish physical PLC compatibility.",
         ],
     }
+    if program.tm3dq16t:
+        result["hardware"] = {"expansion_slot_1": "TM3DQ16T", "digital_outputs": program.output_count}
     if program.subroutines:
         result["resources"].update(
             master_rungs=len(program.rungs),
@@ -334,6 +336,7 @@ def main(argv=None):
     k = sub.add_parser("check")
     k.add_argument("source")
     k.add_argument("--trace", required=True)
+    k.add_argument("--template")
     caps = sub.add_parser(
         "capabilities",
         help="Source-backed inventory; implementation is a separate subset",
@@ -485,7 +488,9 @@ def main(argv=None):
                 "official editor/PLC validation is pending; certification is unavailable"
             )
         if args.command == "compile":
-            p = compile_source(args.source)
+            p = compile_source(
+                args.source, tm3dq16t=bool(args.template and template_tm3dq16t(args.template))
+            )
             validate(p)
             result = build_artifacts(p, args.output, args.template)
             print(json.dumps(result, indent=2))
@@ -511,16 +516,18 @@ def main(argv=None):
                 )
             )
             return 0
-        p = compile_source(args.source)
+        p = compile_source(
+            args.source, tm3dq16t=bool(args.template and template_tm3dq16t(args.template))
+        )
         machine = Machine(p)
         emitted = [
             machine.step(f.get("inputs", {}), f.get("dt_ms", 10), f.get("timer_event")) for f in frames
         ]
-        original = run_native(args.source, frames)
+        original = run_native(args.source, frames, tm3dq16t=p.tm3dq16t)
         with tempfile.TemporaryDirectory(prefix="m200-audit-") as d:
             reverse = Path(d) / "audit.cpp"
             reverse.write_text(to_cpp(p))
-            reconstructed = run_native(reverse, frames)
+            reconstructed = run_native(reverse, frames, tm3dq16t=p.tm3dq16t)
         if original != emitted or reconstructed != emitted:
             fail("differential execution mismatch")
         print(

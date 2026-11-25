@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from .il import validate
-from .config import configuration, unique_tree
+from .config import configuration, has_tm3dq16t, unique_tree
 from .model import Program, SubroutineDefinition, address, fail
 from .subroutine_xml import read_subroutines, write_subroutines, Subroutine
 from .subroutine_contexts import call_target, context_view, context_views, static_operand_view
@@ -476,10 +476,17 @@ def section_base(pous):
     return int(value)
 
 
+def template_tm3dq16t(path):
+    """Read the same validated hardware profile used by the project writer."""
+    root = parse(path)
+    configuration(root)
+    return has_tm3dq16t(root)
+
+
 def load_project(path):
     root = parse(path)
     sw = configuration(root)
-    p = Program()
+    p = Program(tm3dq16t=has_tm3dq16t(root))
     from .scalar_constants import read_configs as read_constants
     p.constants, constant_symbols = read_constants(root.find("SoftwareConfiguration"))
     p.symbols.update(constant_symbols)
@@ -863,6 +870,8 @@ def write_project(program, template, destination):
 
     root = parse(template)
     sw = configuration(root)
+    if program.tm3dq16t != has_tm3dq16t(root):
+        fail("program and template hardware profiles differ for TM3DQ16T")
     _register_profile(program, root)
     from .rtc_xml import profile as rtc_profile
     rtc_profile(program, root)

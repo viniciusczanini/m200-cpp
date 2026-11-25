@@ -2,7 +2,7 @@
 
 import re
 
-from .model import address, fail, timer_config, SYSTEM_RESETS
+from .model import OUTPUT_BANKS, address, fail, output_index, timer_config, SYSTEM_RESETS
 from .scalar_constants import parse as constant_reference, validate as validate_constants, extent as constant_extent
 from .arithmetic import ArithmeticState
 from .timer_lifecycle import TimerLifecycle, EVENTS as TIMER_EVENTS, elapsed as timer_elapsed
@@ -75,7 +75,7 @@ from .numeric import (
 )
 
 
-def bit_operand(text, writable=False):
+def bit_operand(text, writable=False, *, program=None):
     status = status_reference(text)
     if status:
         if writable or status[1] not in BOOL_FIELDS:
@@ -84,7 +84,9 @@ def bit_operand(text, writable=False):
     if text.startswith("[") and not writable:
         comparison(text)
     else:
-        address(text, writable)
+        bank, _ = address(text, writable)
+        if bank == OUTPUT_BANKS[1] and program is not None and not program.tm3dq16t:
+            fail("TM3DQ16T expansion is required for " + text)
 
 
 def validate(program):
@@ -94,6 +96,7 @@ def validate(program):
 
 
 def _validate_flat(program, *, require_resource_use=True):
+    _ = program.output_count
     validate_constants(program.constants)
     boolean_config(program)
     if not isinstance(program.rungs, list) or any(
@@ -204,16 +207,16 @@ def _validate_flat(program, *, require_resource_use=True):
                 if key not in program.communications or key in communication_uses:
                     fail("undefined or multiply updated communication block")
                 communication_uses.add(key)
-                bit_operand(execute[1])
-                bit_operand(abort[1])
+                bit_operand(execute[1], program=program)
+                bit_operand(abort[1], program=program)
                 continue
         for op, arg in decode(rung):
             if op == "RTC_EXEC":
                 index, rd, wr = rtc_exec(arg)
                 if index not in program.rtcs:
                     fail("undefined RTC execution")
-                bit_operand(rd)
-                bit_operand(wr)
+                bit_operand(rd, program=program)
+                bit_operand(wr, program=program)
                 continue
             if op in SEQUENCE_PINS:
                 family, i = sequence_identity(arg)
@@ -275,7 +278,7 @@ def _validate_flat(program, *, require_resource_use=True):
                 if arg in SYSTEM_RESETS and op in ("S", "ST", "STN"):
                     fail("system flag is writable only by R")
                 clear_only = arg.startswith("%S") and arg[2:].isdigit() and int(arg[2:]) in SYSTEM_CLEAR
-                bit_operand(arg, op in STORES and not clear_only)
+                bit_operand(arg, op in STORES and not clear_only, program=program)
     if set(jumps) - labels.keys():
         fail("jump references an undefined label")
     counter_uses = {
@@ -368,7 +371,7 @@ class Machine:
             for parts in [line.split(maxsplit=1)]
             if not is_operation(line) and len(parts) == 2 and parts[1].startswith("[")
         }
-        self.outputs = [False] * 16
+        self.outputs = [False] * program.output_count
         self.now = 0
         self.first = True
         self.master_cycle_started = False
@@ -480,8 +483,8 @@ class Machine:
             return self.memory[index]
         if kind == "I0.":
             return bool(inputs.get(index, inputs.get(str(index), False)))
-        if kind == "Q0.":
-            return self.outputs[index]
+        if kind in OUTPUT_BANKS:
+            return self.outputs[self.output_slot(kind, index)]
         if index in RTC_BITS:
             return self.rtc.bit(index)
         if index == 13:
@@ -550,7 +553,16 @@ class Machine:
         if kind == "S":
             self.boolean_images.external("write_bit", operand, bool(value))
             return
-        (self.memory if kind == "M" else self.outputs)[index] = bool(value)
+        if kind == "M":
+            self.memory[index] = bool(value)
+        else:
+            self.outputs[self.output_slot(kind, index)] = bool(value)
+
+    def output_slot(self, bank, channel):
+        index = output_index(bank, channel)
+        if index >= len(self.outputs):
+            fail("TM3DQ16T expansion is required for %" + bank + str(channel))
+        return index
 
     def read_number(self, value):
         constant = constant_reference(value.code)
