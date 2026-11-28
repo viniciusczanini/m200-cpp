@@ -277,7 +277,7 @@ class Storage:
         self.members[alias] = (root, offset + bit // 16)
         return alias + ":X" + str(bit % 16)
 
-    def finalize(self, program, constants):
+    def finalize(self, program, constants, *, extra_rungs=()):
         from .boolean_banks import config as boolean_config
 
         stable_images = boolean_config(program).input_image_stable
@@ -381,6 +381,9 @@ class Storage:
             definition.rungs = [
                 [rewrite(line) for line in rung] for rung in definition.rungs
             ]
+        # The caller will place these rungs in the owning execution context.
+        for rung in extra_rungs:
+            rung[:] = [rewrite(line) for line in rung]
         owners = {bank: {} for bank in fixed}
         for ref, reg in self.registers.items():
             for cell in range(mapping[ref], mapping[ref] + reg.width):

@@ -215,12 +215,12 @@ class DirectionState:
         r = values.get("R", self.pins["R"])
         cu = up is not None and up and not self.pins["CU"]
         cd = down is not None and down and not self.pins["CD"]
-        if (r and (values.get("CU", False) or values.get("CD", False))) or (cu and cd):
+        if (r and (values.get("CU", False) or values.get("CD", False))) or (
+            step_counter and cu and cd
+        ):
             fail("unresolved native sequence reset/direction collision; native qualification required")
-        if step_counter and self.pins["R"] and self.pins["CD"] and down:
-            fail("CD request after SC reset requires native qualification")
-        # A full Step Counter reset preserves CU. Remember prior active CD
-        # conservatively until a subsequent call supplies CD=false.
+        # An exclusive Step Counter reset with all three pins connected
+        # preserves the previous CU and CD levels.
         retain_history = r and step_counter and values.keys() == self.pins.keys()
         if r and not retain_history and any(self.pins[p] for p in ("CU", "CD")):
             fail("unresolved native sequence reset request-history interaction")
@@ -247,13 +247,9 @@ class ShiftBitRegisterState(DirectionState):
         reset, up, down = self.edges(values)
         if reset:
             self.value = 0
-        elif up:
-            if self.value & 1:
-                fail("SBR vacated bit0 fill is unresolved for a set endpoint")
+        elif up and not down:
             self.value = (self.value << 1) & 0xffff
-        elif down:
-            if self.value & 0x8000:
-                fail("SBR vacated bit15 fill is unresolved for a set endpoint")
+        elif down and not up:
             self.value >>= 1
 
 
@@ -266,18 +262,17 @@ class StepCounterState(DirectionState):
         return self.current == int(prop)
 
     def write(self, prop, value):
-        bit = int(prop)
-        if (value and self.current != bit) or (not value and self.current == bit):
-            fail("SC active-step-changing assignment requires native qualification")
+        if value:
+            self.current = int(prop)
 
     def update(self, values, write_bit=None):
         reset, up, down = self.edges(values, step_counter=True)
         if reset:
             self.current = 0
         elif up or down:
-            if self.current == -1 or (up and self.current == 255) or (down and self.current == 0):
-                fail("SC endpoint/no-active-step transition requires native qualification")
-            self.current += 1 if up else -1
+            if self.current == -1:
+                fail("SC no-active-step transition requires native qualification")
+            self.current = (self.current + (1 if up else -1)) % 256
 
 
 class DrumState:
@@ -289,7 +284,11 @@ class DrumState:
         self.initialized = False
 
     def read(self, prop):
-        return self.current if prop == "S" else self.current == self.config.steps - 1
+        if prop == "S":
+            if self.pending is not None and self.pending < self.config.steps:
+                return self.pending
+            return self.current
+        return self.current == self.config.steps - 1
 
     def write(self, prop, value):
         if prop != "S" or type(value) is not int or not 0 <= value <= 7:
@@ -313,7 +312,7 @@ class DrumState:
         reset = values.get("R", self.pins["R"])
         advance = values.get("U", self.pins["U"])
         edge = "U" in values and advance and not self.pins["U"]
-        if (reset and advance) or (self.pending is not None and (reset or edge)):
+        if reset and (advance or self.pending is not None):
             fail("Drum reset/advance/pending-step collision requires native qualification")
         target = 0 if reset else self.pending if self.pending is not None else (self.current + 1) % self.config.steps if edge else self.current
         if target >= self.config.steps:

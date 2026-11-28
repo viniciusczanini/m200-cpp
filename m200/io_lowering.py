@@ -68,8 +68,8 @@ def reset_rungs(channels):
     while remaining:
         start = min(remaining)
         count = 1
-        # Only the native bank supports arbitrary byte-aligned reset spans.
-        if start < OUTPUT_BANK_SIZE and start % 8 == 0:
+        # The editor accepts a packed native I/O span only from channel zero.
+        if start == 0:
             while start + count < OUTPUT_BANK_SIZE and start + count in remaining:
                 count += 1
         if count > 1:

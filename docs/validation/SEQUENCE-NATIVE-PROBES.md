@@ -93,11 +93,12 @@ injects a1 at the vacated end. The optional third matters because update_pins is
 the reverse path for valid partial native blocks; skip it if the frozen batch
 contains no partial blocks. It does not require another project.
 
-The manual establishes exclusive reset clears bits and shifts lose the outgoing
-end bit. It does not settle these seeded-vacated-end values. The current local
-VM/PLC_NATIVE deliberately stops at those ambiguous first shifts/omitted-active
-histories. Native IL emission is still supported; local refusal is not native
-rejection. No S17/carry expectation is borrowed from numeric SHL/SHR.
+In Machine Expert Basic 1.4 build 484, the TM200CE40T simulator shifted the
+seed 8001 to 0002 with a fresh CU and to 4000 with a fresh CD. Two fresh
+edges together preserved 8001 and the interior seed 0010. Holding one pin
+after a simultaneous edge did not shift. One fresh edge shifted normally
+while the opposite pin stayed high. The VM and SDK model those observations.
+Omission of a formerly active pin remains unqualified.
 
 ## Project2 — sc_observe.cpp / SC0 only
 
@@ -125,9 +126,15 @@ still be observed after normal PREP0 in an admitted project. If the project
 itself is refused because of the loop, these questions are blocked at project
 admission too; do not report them as native semantic failures.
 
-Local VM/SDK accepts documentary interior moves but stops on CD at0, CU at255,
-reset with prior active history and reset/direction collisions. Those stops are
-intentional local gaps. No outcome vector is supplied for these unknown domains.
+The TM200CE40T simulator in Machine Expert Basic 1.4 build 484 showed a fresh
+CD at step 0 selecting 255 and a fresh CU at step 255 selecting 0. Repeating
+either call with the pin still high kept the selected step. After an
+exclusive reset with all three pins connected, applying the previously active
+CU or CD again kept step 0. A neutral call followed by a new request moved
+the counter. True ST assignments selected a single step immediately and the
+last true assignment won. False ST preserved the selected step. The VM and SDK
+model these cases. Simultaneous reset/count and simultaneous fresh direction
+requests on SC remain unqualified.
 
 ## Project3 — drum_observe.cpp / DR0,3 steps, unique cams
 
@@ -169,10 +176,11 @@ they separate a fresh edge from an already-held direction. No
 single-step F/reset ambiguity or cam aliasing is smuggled into these probes.
 Those unrelated pending questions remain outside this bounded show batch.
 
-The local runtime supports the no-collision next-call step2 control (existing
-combined-3b/3c evidence) but intentionally refuses pending-write/request and
-reset/advance collisions. These sources remain native-emission probes, not
-requested success traces through ambiguous local runtime paths.
+The TM200CE40T simulator exposed a valid literal step write through .S before
+the block executed. Skipping the block preserved cams and F. Applying step 2
+with a fresh U finished at step 2, and holding U on the next call kept that
+step. Releasing then pulsing U moved to step 0. The VM and SDK mirror these
+cases. Pending-write/reset and reset/advance collisions remain unqualified.
 
 ## What root records, and what may close a question
 

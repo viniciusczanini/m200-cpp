@@ -23,20 +23,26 @@ inline int bit_memory_limit = 0;
 inline int timer_next_index = 0;
 inline bool previous_inputs[24]={}, previous_memory[1024]={};
 inline bool input_rise[24]={}, input_fall[24]={}, memory_rise[1024]={}, memory_fall[1024]={};
+inline bool rising_history[255]={}, falling_history[255]={};
 inline void rtc_begin_scan();
 inline bool rtc_system(int);
 inline bool timer_running=true, timer_powered=true;
-inline bool input_edge_rebase_pending=false;
+inline bool stop_resume_pending=false;
 inline void begin_scan(){
     rtc_begin_scan();
-    const bool rebase_inputs = input_edge_rebase_pending && timer_running;
+    const bool resuming = stop_resume_pending && timer_running;
+    if (resuming) {
+        first_scan = true;
+        for (auto& state : rising_history) state = false;
+        for (auto& state : falling_history) state = false;
+        stop_resume_pending = false;
+    }
     for (int i=0; i<24; ++i) {
-        const bool previous = rebase_inputs ? inputs[i] : previous_inputs[i];
+        const bool previous = resuming ? inputs[i] : previous_inputs[i];
         input_rise[i] = inputs[i] && !previous;
         input_fall[i] = previous && !inputs[i];
         previous_inputs[i] = inputs[i];
     }
-    if (rebase_inputs) input_edge_rebase_pending=false;
     for(int i=0;i<1024;++i){memory_rise[i]=memory[i]&&!previous_memory[i];memory_fall[i]=previous_memory[i]&&!memory[i];previous_memory[i]=memory[i];}
 }
 // Host reference hooks only; no private PLC memory is allocated for this bank.
@@ -69,7 +75,6 @@ inline bool input_rising(int n){if(n<0||n>=24)__builtin_trap();return detail::in
 inline bool input_falling(int n){if(n<0||n>=24)__builtin_trap();return detail::input_fall[n];}
 inline bool m_rising(int n){if(n<0||n>=(detail::bit_memory_limit?detail::bit_memory_limit:1024))__builtin_trap();return detail::memory_rise[n];}
 inline bool m_falling(int n){if(n<0||n>=(detail::bit_memory_limit?detail::bit_memory_limit:1024))__builtin_trap();return detail::memory_fall[n];}
-namespace detail {inline bool rising_history[255]={},falling_history[255]={};}
 inline bool rising(int n,bool value){if(n<0||n>=255)__builtin_trap();bool result=value&&!detail::rising_history[n];detail::rising_history[n]=value;return result;}
 inline bool falling(int n,bool value){if(n<0||n>=255)__builtin_trap();bool result=detail::falling_history[n]&&!value;detail::falling_history[n]=value;return result;}
 inline void write_m(int n,bool v) { detail::memory[n] = v; }
@@ -198,7 +203,7 @@ inline void timer_event(TimerEvent event){
         else if(event==TimerEvent::warm_restart)timer->warm_restart();
         else if(event==TimerEvent::cold_restart)timer->cold_restart();
     }
-    if (event != TimerEvent::run) input_edge_rebase_pending = event == TimerEvent::stop;
+    if (event != TimerEvent::run) stop_resume_pending = event == TimerEvent::stop;
     if(event==TimerEvent::stop)timer_running=false;
     else if(event==TimerEvent::run)timer_running=true;
     else if(event==TimerEvent::power_off)timer_running=timer_powered=false;

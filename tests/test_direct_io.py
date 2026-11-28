@@ -112,6 +112,18 @@ class DirectIO(unittest.TestCase):
         self.assertEqual(result, [i != 3 for i in range(16)])
         self.assertEqual(m.step({"0": True}, 10), [True] * 16)
 
+    def test_run_initialization_uses_scalar_resets_for_upper_output_bits(self):
+        _, program = self.build(
+            "if(plc::input(0)){plc::output(8,true);plc::output(9,true);}"
+        )
+        self.assertEqual(
+            [rung for rung in program.rungs if rung[0] == "LD %S13"],
+            [["LD %S13", "R %Q0.8"], ["LD %S13", "R %Q0.9"]],
+        )
+        machine = Machine(program)
+        machine.outputs = [True] * 16
+        self.assertEqual(machine.step(), [i not in (8, 9) for i in range(16)])
+
 
 if __name__ == "__main__":
     unittest.main()

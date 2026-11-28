@@ -28,8 +28,9 @@ slots have no associated output. Dormant mask bits beyond configured steps are
 retained as configuration, not emitted as scan instructions. `update(reset,up)`
 emits R/U; `step()` reads the i16 `.S` operand; `full()` reads `.F`.
 `set_step(literal0..7)` emits the documented decimal-immediate assignment. It
-schedules the local step change for the next block execution. Numeric expressions,
-word writes, INC and arithmetic assignments to `.S` are refused.
+exposes an in-range step value to `.S` immediately. The next block execution
+applies the cams and F and consumes a fresh U edge on that call. Numeric
+expressions, word writes, INC and arithmetic assignments to `.S` are refused.
 
 `update_pins(mask,...)` preserves native partial blocks in the reverse path.
 SBR/SC mask bits0/1/2 select R/CU/CD; Drum bits0/1 select R/U. The BOOL argument
@@ -93,17 +94,21 @@ multiple native blocks in one rung remain compiler gaps.
 
 The Python VM and PLC_NATIVE SDK intentionally stop on unresolved native paths:
 
-- Simultaneous SBR/SC fresh direction edges, reset plus an active direction,
+- Simultaneous SC fresh direction edges, reset plus an active direction,
   SBR reset with active request history, sparse SC reset with active request
   history, and omission of a previously active pin.
-- SBR left shift when bit0 is set, or right shift when bit15 is set: the cached
-  figure does not settle whether the vacated endpoint is cleared or retained.
-  The native instruction is still emitted for such programs.
-- SC step0 decrement, step255 increment, or assignment that changes the active
-  step (including clearing it). Idempotent BOOL writes remain evaluable.
-- Drum pending step outside the configured count, pending-write plus reset/new
-  advance, reset plus advance, reset on a single-step Drum, omitted active pins,
+- Drum pending step outside the configured count, pending-write plus reset,
+  reset plus advance, reset on a single-step Drum, omitted active pins,
   and aliased cam-output ownership.
+
+The TM200CE40T simulator confirmed zero fill at either end of SBR and no
+movement on two fresh direction edges. Both pin histories advance on that call.
+A single fresh edge still shifts when the opposite pin stays high. SC wraps
+between steps 0 and 255 and an exclusive reset with all three pins connected
+preserves both direction histories. The VM and SDK model those observations.
+On SC, ST with a true value selects that step and a false value preserves the
+selected step. With two true assignments, the last one selects the step.
+The compiler emits guarded ST for conditional step assignments.
 
 Runtime construction models cold initialization, including Drum cams before
 any call. Direction histories start false as an explicit local policy. Held

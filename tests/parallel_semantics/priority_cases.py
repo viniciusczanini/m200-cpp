@@ -3,6 +3,17 @@
 from .contracts import Case, frame as F, observation as E, source_case as C
 
 
+SBR_EDGE_TRACE = [
+    ({3: 1}, 0x8001), ({1: 1}, 0x0002), ({1: 1}, 0x0002),
+    ({}, 0x0002), ({0: 1}, 0), ({}, 0),
+    ({3: 1}, 0x8001), ({2: 1}, 0x4000), ({2: 1}, 0x4000),
+    ({}, 0x4000), ({0: 1}, 0), ({}, 0),
+    ({3: 1}, 0x8001), ({1: 1, 2: 1}, 0x8001), ({1: 1}, 0x8001),
+    ({}, 0x8001), ({2: 1}, 0x4000), ({1: 1, 2: 1}, 0x8000),
+    ({1: 1}, 0x8000), ({1: 1, 2: 1}, 0x4000), ({2: 1}, 0x4000),
+]
+
+
 CASES = [
     C("G02_direct_inc_dec_alias_boundaries_and_sticky_flag", ["G02"], ["integer.inc","integer.dec"], r'''
 void scan(){plc::clear_arithmetic_error();plc::write_word(0,32767);plc::inc_word(0);
@@ -46,6 +57,75 @@ void scan(){boundary.update(plc::input(0),plc::input(1),plc::input(2),plc::input
 ''', [F(v) for v in [{},{1:1},{2:1},{2:1},{3:1}]], {"words":[0,1],"bits":[0,1,2]},
       [E([0,2],[0,0,0]),E([9999,4],[0,1,0]),E([0,6],[0,0,1]),E([0,8],[0,0,1]),E([9999,10],[1,1,1])],
       "Explicit COUNTERS.md local policy: 0..9999 wrap, per-pin edges and opposite-direction flag retention remain unqualified native behavior."),
+    C("G08_SC_wraps_at_both_endpoints_once_per_edge", ["G08"], ["fb.sc"], r'''
+plc::StepCounter step{0};
+void scan(){
+    step.update(plc::input(0),plc::input(1),plc::input(2));
+    plc::output(0,step.bit(0));
+    plc::output(1,step.bit(255));
+}
+''', [F(pins) for pins in [
+          {}, {0:1}, {}, {2:1}, {2:1}, {}, {1:1}, {1:1},
+          {}, {1:1}, {}, {1:1}, {}, {2:1}, {0:1}, {2:1}, {}, {2:1},
+      ]],
+      {"bits":[0,1]}, [E(bits=row) for row in
+      [[1,0], [1,0], [1,0], [0,1], [0,1], [0,1], [1,0], [1,0],
+       [1,0], [0,0], [0,0], [0,0], [0,0], [0,0], [1,0], [1,0], [1,0], [0,1]]],
+      "TM200CE40T in Machine Expert Basic: fresh CD at 0 and CU at 255 wrapped once. An exclusive full-pin reset preserved active CD history until a neutral call."),
+    C("G08_SC_true_assignment_selects_one_step_and_false_preserves_it", ["G08"], ["fb.sc"], r'''
+plc::StepCounter step{0};
+void scan(){
+    if(plc::input(3)) step.set_bit(1,true);
+    plc::output(4,step.bit(1));
+    if(plc::input(4)) step.set_bit(2,true);
+    if(plc::input(5)) step.set_bit(2,false);
+    if(!plc::input(6)) step.update(plc::input(0),plc::input(1),false);
+    plc::output(0,step.bit(0));
+    plc::output(1,step.bit(1));
+    plc::output(2,step.bit(2));
+    plc::output(3,step.bit(3));
+}
+''', [F(pins) for pins in [{}, {3:1}, {0:1}, {}, {3:1,4:1,6:1}, {5:1,6:1}, {}, {1:1}, {1:1}]],
+      {"bits":[0,1,2,3,4]}, [E(bits=row) for row in [
+          [1,0,0,0,0], [0,1,0,0,1], [1,0,0,0,1], [1,0,0,0,0],
+          [0,0,1,0,1], [0,0,1,0,0], [0,0,1,0,0], [0,0,0,1,0], [0,0,0,1,0],
+      ]],
+      "TM200CE40T simulator: an ST of true selects one step, the last true assignment wins, and false preserves the selected step."),
+    C("G08_SBR_shift_fills_and_direction_edges", ["G08"], ["fb.sbr"], r'''
+plc::ShiftBitRegister shift{0};
+void scan(){
+    if(plc::input(3)){shift.set_bit(0,true);shift.set_bit(15,true);}
+    shift.update(plc::input(0),plc::input(1),plc::input(2));
+    plc::output(0,shift.bit(0));
+    plc::output(1,shift.bit(1));
+    plc::output(2,shift.bit(14));
+    plc::output(3,shift.bit(15));
+}
+''', [F(pins) for pins, _ in SBR_EDGE_TRACE], {"bits":[0,1,2,3]},
+      [E(bits=[bool(mask & (1 << bit)) for bit in (0,1,14,15)]) for _, mask in SBR_EDGE_TRACE],
+      "TM200CE40T simulator: endpoint shifts fill with zero and two fresh direction edges keep the word. One new edge still shifts while the other direction is held."),
+    C("G08_DR_step_write_precedes_fresh_advance_and_defers_cams", ["G08"], ["fb.dr"], r'''
+plc::Drum drum{0,3,plc::DrumCam{0,plc::DrumOutput::Memory,100,1},
+                  plc::DrumCam{1,plc::DrumOutput::Memory,102,4}};
+void scan(){
+    plc::write_word(0,drum.step());
+    if(plc::input(3)) drum.set_step(2);
+    plc::write_word(1,drum.step());
+    plc::output(0,drum.full());
+    if(!plc::input(6)) drum.update(false,plc::input(1));
+    plc::write_word(2,drum.step());
+    plc::output(1,drum.full());
+    plc::output(2,plc::read_m(100));
+    plc::output(3,plc::read_m(102));
+}
+''', [F(pins) for pins in [{}, {1:1,3:1}, {1:1}, {}, {1:1}, {}, {3:1,6:1}, {6:1}, {}]],
+      {"words":[0,1,2], "bits":[0,1,2,3]},
+      [E(words,bits) for words,bits in [
+          ([0,0,0],[0,0,1,0]), ([0,2,2],[0,1,0,1]), ([2,2,2],[1,1,0,1]),
+          ([2,2,2],[1,1,0,1]), ([2,2,0],[1,0,1,0]), ([0,0,0],[0,0,1,0]),
+          ([0,2,2],[0,0,1,0]), ([2,2,2],[0,0,1,0]), ([2,2,2],[0,1,0,1]),
+      ]],
+      "TM200CE40T simulator: a step write is visible immediately, the block applies it ahead of U, and a skipped call preserves cams and F."),
     C("G11_first_TRUE_and_missing_transport_never_invent_success", ["G11"], ["comm.read_var","HW.COMM_READ_VAR"], r'''
 plc::ReadVar read{0,plc::Link::Serial1,1,5,plc::Object::HoldingWords,0,1,100};
 void scan(){if(plc::system(13)){plc::write_word(100,4321);}
@@ -69,7 +149,7 @@ PENDING_CASES = [
           "reads":[15,0], "mutations":[{"bank":"%MW0","bit":15,"value":False}]},
          {"initial_bit15_bit0":{"%IW1.0":[True,False],"%QW1.0":[False,True],"%IWS1.0":[True,True],"%QWS1.0":[False,True],"%SW114":[True,False],"%MW0":[True,False],"%KW0":[True,False]},"mutated_MW0_u16":0}),
     Case("G01_edge_cold_warm_stop_RUN_history_is_not_guessed", ("G01",), ("bool.ldr","bool.ldf","bool.expression_rising"), "G01_lifecycle",
-         "Native lifecycle equivalence remains pending. CONTRACT/DELIVERY must state the exact local event policy before an oracle is admitted.",
+         "Cold and warm edge history remain pending. Ordinary STOP/RUN is covered by the simulator-backed rule in G01-BOOLEAN.md.",
          {"scenario":"edge_lifecycle", "events":["cold_restart","run_input_true","stop","input_false_true_while_stopped","warm_restart","run_input_true"]},
          None, oracle_status="pending_contract_or_native_oracle"),
     Case("G07_timer_power_outage_and_warm_resume_exclude_outage", ("G07",), ("fb.tm",), "G07_lifecycle",
@@ -88,10 +168,6 @@ PENDING_CASES = [
          {"scenario":"timer_only_cold","timer":{"kind":"TON","index":0,"base_ms":10,"preset":3,"dynamic":True},
           "events":[{"set_preset":7},{"scan":True},{"advance_ms":20},{"scan":True},{"event":"cold_restart"},{"event":"run"},{"scan":False}]},
          {"preset":3,"value":0,"done":False}),
-    Case("G08_unresolved_native_domains_remain_visible_gaps", ("G08",), ("fb.sbr","fb.sc","fb.dr"), "G08_domains",
-         "G08 explicitly retains unmodeled collision/endpoint domains; a refusal is not completed semantic coverage.",
-         {"scenario":"unresolved_domains","requests":["SBR8001_left_fill","SBR_both_new_edges","SC255_increment","SC0_decrement","SC_multiple_true_bit_writes","DR_set_step_plus_advance"]},
-         None, oracle_status="pending_native_oracle"),
     Case("G09_leap_calendar_and_century_rollover", ("G09",), ("HW.RTC","clock.snapshot"), "G09_clock",
          "Gregorian literal dates, separate explicit injected RTC image; elapsed scan time is not a system wall-clock source.",
          {"scenario":"calendar_rollovers","positions":[

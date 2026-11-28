@@ -29,7 +29,10 @@ class ExpressionEdgeTests(unittest.TestCase):
     def equivalent(self, p, frames, expected, source=None):
         def rows(program):
             vm = Machine(program)
-            return [vm.step(f.get("inputs", {}), f.get("dt_ms", 10)) for f in frames]
+            return [
+                vm.step(f.get("inputs", {}), f.get("dt_ms", 10), f.get("timer_event"))
+                for f in frames
+            ]
 
         got = rows(p)
         self.assertEqual([r[: len(expected[0])] for r in got], expected)
@@ -58,6 +61,44 @@ class ExpressionEdgeTests(unittest.TestCase):
         self.assertEqual(p.as_dict(), before)
         return normalized
 
+    def test_export_uses_short_history_symbols_and_initializes_sr_in_master(self):
+        program, _ = self.compile(
+            """bool edge_prev_f254=false;
+void leaf(){plc::output(1,plc::falling(254,plc::input(0)));}
+plc::Subroutine sr{0,leaf,"edge history",2};
+void scan(){
+    edge_prev_f254=plc::input(2);
+    plc::output(2,edge_prev_f254);
+    plc::output(0,plc::rising(254,plc::input(0)));
+    sr.call(plc::input(1));
+}
+"""
+        )
+        dest = self.work / "edges.smbp"
+        imported = write_project(
+            program, Path(__file__).parent / "fixtures/official_tm200ce40t_memory.smbp", dest
+        )
+        histories = {
+            address: name.rsplit("_", 1)[0]
+            for address, name in imported.symbols.items()
+            if name.startswith("edge_prev_")
+        }
+        self.assertEqual(set(histories.values()), {"edge_prev_r254", "edge_prev_f254"})
+        leaf_rungs = imported.subroutines[0].rungs
+        (falling_state,) = (
+            address for address, name in histories.items()
+            if name == "edge_prev_f254" and any(rung[-1] == f"ST {address}" for rung in leaf_rungs)
+        )
+        (rising_state,) = (address for address, name in histories.items() if name == "edge_prev_r254")
+        for address in [rising_state, falling_state]:
+            self.assertIn(["LD %S13", f"R {address}"], imported.rungs)
+        self.assertNotIn(["LD %S13", f"R {falling_state}"], leaf_rungs)
+        machine = Machine(imported)
+        self.assertEqual(
+            [machine.step({0: value, 1: call})[:2] for value, call in [(1, 0), (1, 1), (0, 1)]],
+            [[True, False], [False, False], [False, True]],
+        )
+
     def test_rising_and_falling_zero_have_independent_histories(self):
         p = Program(
             [["LD %I0.0", "RISING0", "ST %Q0.0"], ["LD %I0.0", "FALLING0", "ST %Q0.1"]]
@@ -66,6 +107,36 @@ class ExpressionEdgeTests(unittest.TestCase):
             p,
             [{"inputs": {0: v}} for v in [0, 1, 1, 0, 0, 1]],
             [[0, 0], [1, 0], [0, 0], [0, 1], [0, 0], [1, 0]],
+        )
+
+    def test_stop_run_restarts_expression_history_at_first_master_scan(self):
+        program, source = self.compile(
+            """void scan(){
+    plc::output(0,plc::input_rising(0));
+    plc::output(1,plc::input_falling(0));
+    plc::output(2,plc::rising(0,plc::input(0)));
+    plc::output(3,plc::falling(254,plc::input(0)));
+    plc::output(4,plc::system(13));
+}
+"""
+        )
+        self.equivalent(
+            program,
+            [
+                {"inputs": {0: value}, **({"timer_event": event} if event else {})}
+                for value, event in [
+                    (0, None), (1, None), (0, None), (1, None), (1, None),
+                    (1, "stop"), (1, "run"), (1, "run"),
+                    (0, "stop"), (0, "run"), (1, None),
+                ]
+            ],
+            [
+                [0, 0, 0, 0, 1], [1, 0, 1, 0, 0], [0, 1, 0, 1, 0],
+                [1, 0, 1, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0],
+                [0, 0, 1, 0, 1], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 1], [1, 0, 1, 0, 0],
+            ],
+            source,
         )
 
     def test_expression_sees_current_write_while_contact_uses_scan_boundary(self):

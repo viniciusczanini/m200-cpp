@@ -67,7 +67,7 @@ class ToolchainTests(unittest.TestCase):
         )
         self.assertEqual([x[0] for x in got], [True, False, False])
 
-    def test_step_counter_requires_evidence_for_immediate_cd_after_reset(self):
+    def test_step_counter_exclusive_reset_preserves_cd_history(self):
         program = self.compile("""plc::StepCounter step{0};
 void scan() {
     step.update(plc::input(0), plc::input(1), plc::input(2));
@@ -75,18 +75,27 @@ void scan() {
 }
 """)
         frames = [{"inputs": inputs} for inputs in (
-            {1: True}, {}, {1: True}, {}, {2: True}, {0: True}, {2: True}
+            {1: True}, {}, {1: True}, {}, {2: True}, {0: True}, {2: True}, {}, {2: True}
         )]
         run_native = self.api("native").run_native
         cpp = self.work / "program.cpp"
-        before = self.run_program(program, frames[:-1])
-        self.assertTrue(before[-1][0])
-        self.assertEqual(run_native(cpp, frames[:-1]), before)
-        error = self.api("model").CompileError
-        with self.assertRaisesRegex(error, "CD request after SC reset"):
-            self.run_program(program, frames)
-        with self.assertRaisesRegex(error, "native reference execution failed"):
-            run_native(cpp, frames)
+        got = self.run_program(program, frames)
+        self.assertEqual(
+            [row[0] for row in got], [False, False, False, False, False, True, True, True, False]
+        )
+        self.assertEqual(run_native(cpp, frames), got)
+
+    def test_guarded_step_counter_writes_use_native_assignment_coils(self):
+        program = self.compile("""plc::StepCounter step{0};
+void scan() {
+    if (plc::input(0)) step.set_bit(1,true);
+    if (plc::input(1)) step.set_bit(2,false);
+    plc::output(0,step.bit(1));
+}
+""")
+        stores = [line for rung in program.rungs for line in rung
+                  if line.startswith(("ST %SC", "R %SC", "S %SC"))]
+        self.assertEqual(stores, ["ST %SC0.1", "ST %SC0.2"])
 
     def test_memory_only_constants_do_not_require_physical_io(self):
         p = self.compile(

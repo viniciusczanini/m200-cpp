@@ -39,12 +39,6 @@
       "delivery": "G07 DELIVERY.md/source define Machine.timer_event/advance_time, detail::timer_event(TimerEvent), timer_advance_time; prepared only, never executed."
     },
     {
-      "key": "G08_domains",
-      "status": "pending",
-      "entrypoint": null,
-      "delivery": "G08 DELIVERY.md plus independent native or contract oracle; rejecting an unmodeled domain is not completed support."
-    },
-    {
       "key": "G09_clock",
       "status": "prepared",
       "engines": [

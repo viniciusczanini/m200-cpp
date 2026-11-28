@@ -53,16 +53,21 @@ VM `begin_master_cycle(inputs)` samples native I/M history independently of body
 execution. Subsequent `step(inputs,dt_ms=0,master_cycle=False)` uses that sample;
 default step still samples once per scan. SDK: detail::begin_master_cycle().
 Expression history updates per executed site, including false accumulators;
-skipping preserves history. Initial false history is the prior local policy.
+skipping preserves history. History starts false. Generated projects use short
+`edge_prev_` symbols for the history bits so Machine Expert Basic can compile
+the exported project.
 On ordinary STOP/RUN, the TM200CE40T simulator in Machine Expert Basic 1.4
 build 484 sampled the current I0 input as the first RUN scan's edge baseline.
-An input turned on while stopped produced no rising pulse on resumption.
-The next low/high transition during RUN was detected. The VM and native SDK
-apply this rule to native input contacts when given explicit `stop` and `run`
-events. An explicit task adapter must sample a fresh master cycle before
-resuming a task body that reads native input edges. Cold and warm restarts,
-M edges, expression-edge restart behavior, and physical output fallback
-remain separate validation domains.
+It also asserted %S13 and ran the generated expression-history reset on that
+scan. An input held high through STOP/RUN produced a new `rising()` event.
+Dropping it low while stopped produced neither a native falling-contact pulse
+nor a `falling()` event on resumption. Ordinary transitions during RUN still
+produced both kinds of event.
+The VM and native SDK apply these rules at the first master scan following
+explicit `stop` and `run` events. An explicit task adapter must provide that
+boundary before resuming a task body. Cold and warm restart behavior,
+native M-edge history across STOP/RUN, and physical output fallback remain
+unverified.
 
 Reverse uses actual opcodes/addresses/configuration, never an embedded C++ copy.
 Sources: local G=EIO0000003289.04 pp20,27,37–48,82–83;

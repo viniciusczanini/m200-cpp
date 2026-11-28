@@ -22,8 +22,8 @@ struct SequenceDirections {
         ru=(mask&2)&&cu&&!up;rd=(mask&4)&&cd&&!down;
         const bool retain_history = active_reset && step_counter && mask == 7;
         if ((active_reset && (((mask&2)&&cu) || ((mask&4)&&cd)
-                           || (!retain_history && (up || down)))) || (ru&&rd)) __builtin_trap();
-        if (step_counter && r && down && (mask&4) && cd) __builtin_trap();
+                           || (!retain_history && (up || down))))
+            || (step_counter && ru && rd)) __builtin_trap();
         if(mask&1)r=reset;
         if (!retain_history) {
             if(mask&2)up=cu;
@@ -43,8 +43,8 @@ public:
     void update_pins(int mask,bool r,bool cu,bool cd){
         bool up,down,reset;directions.edges(mask,r,cu,cd,up,down,reset);
         if(reset)value=0;
-        else if(up){if(value&1U)__builtin_trap();value=(value<<1)&65535U;}
-        else if(down){if(value&32768U)__builtin_trap();value>>=1;}
+        else if(up&&!down)value=(value<<1)&65535U;
+        else if(down&&!up)value>>=1;
     }
     void update(bool r,bool cu,bool cd){update_pins(7,r,cu,cd);}
 };
@@ -57,13 +57,16 @@ public:
     bool bit(int n)const{if(n<0||n>=256)__builtin_trap();return n==current;}
     void set_bit(int n,bool v){
         if(n<0||n>=256)__builtin_trap();
-        if((v&&current!=n)||(!v&&current==n))__builtin_trap();
+        if(v)current=n;
     }
     void update_pins(int mask,bool r,bool cu,bool cd){
         bool up,down,reset;
         directions.edges(mask,r,cu,cd,up,down,reset,true);
         if(reset)current=0;
-        else if(up||down){if(current<0||(up&&current==255)||(down&&current==0))__builtin_trap();current+=up?1:-1;}
+        else if (up || down) {
+            if (current < 0) __builtin_trap();
+            current = (256 + current + (up ? 1 : -1)) % 256;
+        }
     }
     void update(bool r,bool cu,bool cd){update_pins(7,r,cu,cd);}
 };
@@ -94,14 +97,14 @@ public:
         (add(cams),...);apply(); // construction is the local cold-start model
     }
     Drum(const Drum&)=delete;Drum& operator=(const Drum&)=delete;
-    i16 step()const{return (i16)current;}
+    i16 step()const{return (i16)(pending>=0&&pending<count?pending:current);}
     bool full()const{return current==count-1;}
     void set_step(int value){if(value<0||value>7)__builtin_trap();pending=value;}
     void update_pins(int mask,bool r,bool u){
         if(mask<1||mask>3||(!(mask&1)&&reset_pin)||(!(mask&2)&&up_pin))__builtin_trap();
         bool reset=(mask&1)?r:reset_pin,advance=(mask&2)?u:up_pin;
         bool edge=(mask&2)&&advance&&!up_pin;
-        if((reset&&advance)||(pending>=0&&(reset||edge))||(count==1&&reset))__builtin_trap();
+        if(reset&&(advance||pending>=0||count==1))__builtin_trap();
         int next=reset?0:pending>=0?pending:edge?(current+1)%count:current;
         if(next>=count)__builtin_trap();
         if(mask&1)reset_pin=r;if(mask&2)up_pin=u;

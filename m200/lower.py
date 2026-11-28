@@ -183,7 +183,8 @@ class Lowerer:
         boolean(value)
         if guard is not None:
             boolean(guard)
-        if is_bit_indexed(target) and guard is not None:
+        # The native editor accepts ST for step-counter bit assignments.
+        if guard is not None and (is_bit_indexed(target) or target.startswith("%SC")):
             end = self.new_label()
             self.jump(end, guard, negate=True)
             self.assign(target, value)

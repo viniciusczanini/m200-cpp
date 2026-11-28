@@ -226,8 +226,11 @@ def normalize(
 
     def expression_state(op):
         if op not in expression_states:
+            kind, index = expression_edge(op)
+            # Machine Expert Basic rejected the longer expression-history
+            # symbol during compilation, even though the project opened.
             expression_states[op] = lower.bit(
-                "expression_history_" + op, persistent=True
+                f"edge_prev_{kind[0].lower()}{index}", persistent=True
             )
             resets.append(["LD %S13", "R " + expression_states[op]])
         return expression_states[op]
@@ -429,7 +432,9 @@ def normalize(
         {"generated": "native logic constants/state initialization"} for _ in prefix
     ] + lower.origins
     lower.program.symbols.update(program.symbols)
-    normalized = lower.storage.finalize(lower.program, lower.constants)
+    normalized = lower.storage.finalize(
+        lower.program, lower.constants, extra_rungs=resets if _local_return else ()
+    )
     normalized.metadata["native_logic_normalization"] = {
         "original_rungs": len(original_rungs),
         "expanded_rungs": len(normalized.rungs),
@@ -456,14 +461,6 @@ def normalize(
     if _local_return and resets:
         # A skipped first-scan call must not suppress RUN initialization. The
         # owner places these in Master, independent of the call predicate.
-        # Rewrite the virtual state refs using the allocator's physical symbols.
-        states = {
-            name: ref for ref, name in normalized.symbols.items()
-            if name.startswith("expression_history_")
-        }
-        normalized.metadata["subroutine_run_initializers"] = [
-            ["LD %S13", "R " + states["expression_history_" + op]]
-            for op in expression_states
-        ]
+        normalized.metadata["subroutine_run_initializers"] = resets
     validate_current(normalized)
     return normalized
