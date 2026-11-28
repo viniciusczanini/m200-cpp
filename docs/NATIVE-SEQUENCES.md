@@ -93,8 +93,9 @@ multiple native blocks in one rung remain compiler gaps.
 
 The Python VM and PLC_NATIVE SDK intentionally stop on unresolved native paths:
 
-- Simultaneous SBR/SC fresh direction edges; reset plus an active direction;
-  reset with an active request history; omission of a previously active pin.
+- Simultaneous SBR/SC fresh direction edges, reset plus an active direction,
+  SBR reset with active request history, sparse SC reset with active request
+  history, and omission of a previously active pin.
 - SBR left shift when bit0 is set, or right shift when bit15 is set: the cached
   figure does not settle whether the vacated endpoint is cleared or retained.
   The native instruction is still emitted for such programs.
@@ -118,3 +119,14 @@ M100/M200 Programming Guide EIO0000002019.06 pp21,25. Installed authored M200
 example and Entities.dll metadata facts/hashes are recorded in the lane's
 `SOURCES.json`. `examples/native_sequences.cpp` is an API illustration, not a
 validated fixture or any application-specific effect.
+
+
+### Exclusive full-pin Step Counter reset
+
+In the TM200CE40T simulator of Machine Expert Basic 1.4 build 484, a single
+exclusive reset call returned the Step Counter to step 0 after a previous CU
+or CD request. Reasserting CU immediately after reset kept step 0 when CU was
+high on the pre-reset call. A neutral call followed by CU advanced to step 1.
+The VM and native SDK retain CU history for this full-pin reset. Immediate
+CD reassertion after a reset that followed active CD remains gated. The
+regression covers the thirteen observed input/output phases.

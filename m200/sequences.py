@@ -208,7 +208,7 @@ class DirectionState:
     def __init__(self):
         self.pins = {"R": False, "CU": False, "CD": False}
 
-    def edges(self, values):
+    def edges(self, values, *, step_counter=False):
         if any(value and pin not in values for pin, value in self.pins.items()):
             fail("omitted active sequence pin/history requires native qualification")
         up, down = values.get("CU"), values.get("CD")
@@ -217,9 +217,17 @@ class DirectionState:
         cd = down is not None and down and not self.pins["CD"]
         if (r and (values.get("CU", False) or values.get("CD", False))) or (cu and cd):
             fail("unresolved native sequence reset/direction collision; native qualification required")
-        if r and any(self.pins[p] for p in ("CU", "CD")):
+        if step_counter and self.pins["R"] and self.pins["CD"] and down:
+            fail("CD request after SC reset requires native qualification")
+        # A full Step Counter reset preserves CU. Remember prior active CD
+        # conservatively until a subsequent call supplies CD=false.
+        retain_history = r and step_counter and values.keys() == self.pins.keys()
+        if r and not retain_history and any(self.pins[p] for p in ("CU", "CD")):
             fail("unresolved native sequence reset request-history interaction")
-        self.pins.update(values)
+        if retain_history:
+            self.pins["R"] = r
+        else:
+            self.pins.update(values)
         return r, cu, cd
 
 
@@ -263,7 +271,7 @@ class StepCounterState(DirectionState):
             fail("SC active-step-changing assignment requires native qualification")
 
     def update(self, values, write_bit=None):
-        reset, up, down = self.edges(values)
+        reset, up, down = self.edges(values, step_counter=True)
         if reset:
             self.current = 0
         elif up or down:

@@ -15,12 +15,20 @@ inline int drum_cam_count=0,drum_cam_bank[128]={},drum_cam_address[128]={};
 inline void claim_sequence(int i,bool* pool){if(i<0||i>=8||pool[i])__builtin_trap();pool[i]=true;}
 struct SequenceDirections {
     bool r=false,up=false,down=false;
-    void edges(int mask,bool reset,bool cu,bool cd,bool& ru,bool& rd,bool& active_reset){
+    void edges(int mask,bool reset,bool cu,bool cd,bool& ru,bool& rd,bool& active_reset,
+               bool step_counter=false){
         if(mask<1||mask>7||(!(mask&1)&&r)||(!(mask&2)&&up)||(!(mask&4)&&down))__builtin_trap();
         active_reset=(mask&1)?reset:r;
         ru=(mask&2)&&cu&&!up;rd=(mask&4)&&cd&&!down;
-        if((active_reset&&(((mask&2)&&cu)||((mask&4)&&cd)||up||down))||(ru&&rd))__builtin_trap();
-        if(mask&1)r=reset;if(mask&2)up=cu;if(mask&4)down=cd;
+        const bool retain_history = active_reset && step_counter && mask == 7;
+        if ((active_reset && (((mask&2)&&cu) || ((mask&4)&&cd)
+                           || (!retain_history && (up || down)))) || (ru&&rd)) __builtin_trap();
+        if (step_counter && r && down && (mask&4) && cd) __builtin_trap();
+        if(mask&1)r=reset;
+        if (!retain_history) {
+            if(mask&2)up=cu;
+            if(mask&4)down=cd;
+        }
     }
 };
 }
@@ -52,7 +60,8 @@ public:
         if((v&&current!=n)||(!v&&current==n))__builtin_trap();
     }
     void update_pins(int mask,bool r,bool cu,bool cd){
-        bool up,down,reset;directions.edges(mask,r,cu,cd,up,down,reset);
+        bool up,down,reset;
+        directions.edges(mask,r,cu,cd,up,down,reset,true);
         if(reset)current=0;
         else if(up||down){if(current<0||(up&&current==255)||(down&&current==0))__builtin_trap();current+=up?1:-1;}
     }

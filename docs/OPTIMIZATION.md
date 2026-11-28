@@ -83,3 +83,10 @@ The word-store optimization applies to adjacent stores with identical stable gua
 An alternating exporter A/B held the compact code generation fixed. Both paths wrote the same SMBP bytes. Over three runs each, the median end-to-end compile fell from 4.83 s to 3.36 s. The CLI selects the hardware profile and emits the project from one validated template snapshot. The writer validates a reimport of the finished project, which the CLI uses to report the actual exported resources.
 
 In a separate C++ variant, replacing the 16 expansion writes with `plc::write_output_bits_i16(16, 16, plc::read_word(5))` brought the project to 2,809 rungs and 5,657 IL entries. Over the same output timeline, median/p95 local IL dropped from 136 to 106 instructions per scan, with a peak of 356. The variant keeps the same timing oracle.
+
+The packed variant opened in Machine Expert Basic 1.4 build 484 and ran in its
+TM200CE40T simulator with the first-slot expansion. The panel showed the 29
+effects and returned to the first state after **254.085 s** of host time.
+The capture matched 672 of the 674 expected states in order and contained two
+additional masks of undetermined cause. The full 674-state oracle matched in
+the 24,020 local scans. Physical timing remains unmeasured.

@@ -25,15 +25,23 @@ inline bool previous_inputs[24]={}, previous_memory[1024]={};
 inline bool input_rise[24]={}, input_fall[24]={}, memory_rise[1024]={}, memory_fall[1024]={};
 inline void rtc_begin_scan();
 inline bool rtc_system(int);
+inline bool timer_running=true, timer_powered=true;
+inline bool input_edge_rebase_pending=false;
 inline void begin_scan(){
     rtc_begin_scan();
-    for(int i=0;i<24;++i){input_rise[i]=inputs[i]&&!previous_inputs[i];input_fall[i]=previous_inputs[i]&&!inputs[i];previous_inputs[i]=inputs[i];}
+    const bool rebase_inputs = input_edge_rebase_pending && timer_running;
+    for (int i=0; i<24; ++i) {
+        const bool previous = rebase_inputs ? inputs[i] : previous_inputs[i];
+        input_rise[i] = inputs[i] && !previous;
+        input_fall[i] = previous && !inputs[i];
+        previous_inputs[i] = inputs[i];
+    }
+    if (rebase_inputs) input_edge_rebase_pending=false;
     for(int i=0;i<1024;++i){memory_rise[i]=memory[i]&&!previous_memory[i];memory_fall[i]=previous_memory[i]&&!memory[i];previous_memory[i]=memory[i];}
 }
 // Host reference hooks only; no private PLC memory is allocated for this bank.
 enum class TimerEvent { stop, run, power_off, warm_restart, cold_restart };
 inline TimerState* timer_states[255] = {};
-inline bool timer_running=true, timer_powered=true;
 inline void timer_event(TimerEvent);
 inline void timer_advance_time(unsigned long long);
 inline bool master_cycle_started=false;
@@ -190,6 +198,7 @@ inline void timer_event(TimerEvent event){
         else if(event==TimerEvent::warm_restart)timer->warm_restart();
         else if(event==TimerEvent::cold_restart)timer->cold_restart();
     }
+    if (event != TimerEvent::run) input_edge_rebase_pending = event == TimerEvent::stop;
     if(event==TimerEvent::stop)timer_running=false;
     else if(event==TimerEvent::run)timer_running=true;
     else if(event==TimerEvent::power_off)timer_running=timer_powered=false;

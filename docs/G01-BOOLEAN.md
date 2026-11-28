@@ -54,7 +54,15 @@ execution. Subsequent `step(inputs,dt_ms=0,master_cycle=False)` uses that sample
 default step still samples once per scan. SDK: detail::begin_master_cycle().
 Expression history updates per executed site, including false accumulators;
 skipping preserves history. Initial false history is the prior local policy.
-Warm/cold/STOP/RUN lifecycle and exact physical image phase remain unproved.
+On ordinary STOP/RUN, the TM200CE40T simulator in Machine Expert Basic 1.4
+build 484 sampled the current I0 input as the first RUN scan's edge baseline.
+An input turned on while stopped produced no rising pulse on resumption.
+The next low/high transition during RUN was detected. The VM and native SDK
+apply this rule to native input contacts when given explicit `stop` and `run`
+events. An explicit task adapter must sample a fresh master cycle before
+resuming a task body that reads native input edges. Cold and warm restarts,
+M edges, expression-edge restart behavior, and physical output fallback
+remain separate validation domains.
 
 Reverse uses actual opcodes/addresses/configuration, never an embedded C++ copy.
 Sources: local G=EIO0000003289.04 pp20,27,37–48,82–83;

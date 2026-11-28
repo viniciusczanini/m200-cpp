@@ -389,7 +389,7 @@ def main(argv=None):
                 "native_edge_contacts": {
                     "api": ["input_rising", "input_falling", "m_rising", "m_falling"],
                     "il": ["LDR", "LDF", "ANDR", "ANDF", "ORR", "ORF", "XORR", "XORF"],
-                    "scope": "Direct embedded I0/M; events sampled per address at scan start, unaffected by repeated/skipped contacts; M writes appear next scan. Input phase/startup/restart and official acceptance pending. Expression functions are modeled separately; raw edge-block XML and R/F parenthesis modifiers remain gaps.",
+                    "scope": "Direct embedded I0/M; events sampled per address at scan start, unaffected by repeated/skipped contacts; M writes appear next scan. Explicit STOP/RUN rebases I0 contacts on the first resumed scan, as observed on the official simulator. Cold/warm and physical phases remain pending. Expression functions are modeled separately; raw edge-block XML and R/F parenthesis modifiers remain gaps.",
                 },
                 "expression_edge_functions": {
                     "api": ["rising(index,bool)", "falling(index,bool)"],
@@ -454,7 +454,7 @@ def main(argv=None):
                     "mode_constructor": "native_index, base_ms, preset_ticks, retentive, dynamic_preset (literal bool flags)",
                     "scope": "TON/TOF/TP, all five bases, P/V/Q, conditional/repeated update and input-only execute. Retentive TON/TOF plus dynamic TON/TOF/TP serialize by actual project level (retention conservatively >=4.0; dynamic >=12.0). TP retention rejected. Expanded combinations/native graphs/lifecycle are implemented but unvalidated; historical observations remain scoped.",
                     "host_lifecycle": ["stop", "run", "power_off", "warm_restart", "cold_restart"],
-                    "lifecycle_scope": "Timer-only trace events before a frame scan; other CPU resources, startup bits and physical fallback are outside these hooks.",
+                    "lifecycle_scope": "Trace lifecycle events apply to timers and the native input edge baseline on ordinary STOP/RUN. CPU-wide restart state and physical fallback are outside these hooks.",
                 },
                 "native_counters": {
                     "type": "Counter(native_index,preset)",

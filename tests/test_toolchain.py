@@ -67,6 +67,27 @@ class ToolchainTests(unittest.TestCase):
         )
         self.assertEqual([x[0] for x in got], [True, False, False])
 
+    def test_step_counter_requires_evidence_for_immediate_cd_after_reset(self):
+        program = self.compile("""plc::StepCounter step{0};
+void scan() {
+    step.update(plc::input(0), plc::input(1), plc::input(2));
+    plc::output(0, step.bit(0));
+}
+""")
+        frames = [{"inputs": inputs} for inputs in (
+            {1: True}, {}, {1: True}, {}, {2: True}, {0: True}, {2: True}
+        )]
+        run_native = self.api("native").run_native
+        cpp = self.work / "program.cpp"
+        before = self.run_program(program, frames[:-1])
+        self.assertTrue(before[-1][0])
+        self.assertEqual(run_native(cpp, frames[:-1]), before)
+        error = self.api("model").CompileError
+        with self.assertRaisesRegex(error, "CD request after SC reset"):
+            self.run_program(program, frames)
+        with self.assertRaisesRegex(error, "native reference execution failed"):
+            run_native(cpp, frames)
+
     def test_memory_only_constants_do_not_require_physical_io(self):
         p = self.compile(
             "void scan(){bool cleared=false;plc::write_m(1,cleared);"

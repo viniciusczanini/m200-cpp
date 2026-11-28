@@ -393,6 +393,7 @@ class Machine:
         }
         self.edge_events = {}
         self.edge_sampled = False
+        self.input_edge_rebase_pending = False
         self.expression_history = {
             op: False
             for rung in all_decoded
@@ -694,13 +695,17 @@ class Machine:
         return self.timers[index].update(enabled, self.now)
 
     def timer_event(self, event):
-        """Timer-only host lifecycle event, outside the generated program.
+        """Apply host timer events and the admitted native input STOP/RUN rule.
 
         STOP/off suppress scans and leave the process image untouched here.
-        CPU-wide memory/startup flags and physical fallback are not modeled by
-        these timer hooks and must be applied by the owning lifecycle adapter.
+        CPU-wide memory, restart flags and physical output fallback belong to
+        the owning lifecycle adapter.
         """
         self.timer_control.apply(event, self.now)
+        if event != "run":
+            self.input_edge_rebase_pending = event == "stop" and any(
+                ref.startswith("%I0.") for ref in self.edge_previous
+            )
 
     def advance_time(self, dt_ms):
         """Advance timers without executing IL (including while STOPped)."""
@@ -725,10 +730,15 @@ class Machine:
             self.first = False
         self.master_cycle_started = True
         self.rtc.begin_scan(self.write)
+        rebase_inputs = self.input_edge_rebase_pending and self.timer_control.running
         for ref, previous in self.edge_previous.items():
             current = self.read(ref, inputs)
+            if rebase_inputs and ref.startswith("%I0."):
+                previous = current
             self.edge_events[ref] = (current and not previous, previous and not current)
             self.edge_previous[ref] = current
+        if rebase_inputs:
+            self.input_edge_rebase_pending = False
         self.edge_sampled = True
 
     def step(self, inputs=None, dt_ms=10, timer_event=None, *, master_cycle=True):
@@ -760,6 +770,8 @@ class Machine:
         self.current_inputs = inputs
         if master_cycle:
             self.begin_master_cycle(inputs)
+        elif self.input_edge_rebase_pending:
+            fail("native input edges require a fresh master cycle after STOP/RUN")
         elif self.edge_previous and not self.edge_sampled:
             fail("native contacts need an explicit initial master-cycle sample")
         executed = 0

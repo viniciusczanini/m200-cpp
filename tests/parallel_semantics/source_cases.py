@@ -4,24 +4,7 @@ Prepared, not executed. Local policies are labelled separately from primary
 rules; these cases never establish editor or physical-controller compatibility.
 """
 
-from dataclasses import replace
-
 from .contracts import frame as F, observation as E, source_case as C
-
-
-def _pending_native_reset_history(case):
-    # Retain the original request and premature literal oracle for audit/native
-    # qualification. The existing discovery raises PendingOracleError before
-    # adapter invocation, so these literals cannot acquire a semantic PASS.
-    return replace(
-        case,
-        oracle_status="pending_native_reset_history",
-        basis="PENDING native reset/history qualification; original preliminary oracle retained: " + case.basis,
-        notes=case.notes + (
-            "Native final-batch plan: preserve the original eight frames, including active CD on frame7 immediately followed by exclusive reset on frame8 (one-based).",
-            "Observe %SC7.0, %SC7.1, %SC7.2, %SC7.255 and CU/CD request histories across the collision; determine reset/history priority before replacing the retained preliminary expected trace.",
-        ),
-    )
 
 
 CASES = [
@@ -163,13 +146,14 @@ void scan(){if(plc::system(13)){shift.set_bit(1,true);}
 ''', [F(v) for v in [{},{1:1},{1:1,3:1},{1:1},{2:1},{}]], {"bits":[0,1,2,3,4]},
       [E(bits=r) for r in [(0,1,0,0,0),(0,0,1,0,0),(0,0,1,1,0),(0,0,1,1,0),(0,1,1,0,0),(0,1,1,0,0)]],
       "Generic pp153-155. Vacated endpoints are already zero; ambiguous fill/collisions are deliberately separate error cases."),
-    _pending_native_reset_history(C("G08_sc_middle_steps_and_exclusive_reset", ["G08"], ["fb.sc"], r'''
+    C("G08_sc_middle_steps_and_exclusive_reset", ["G08"], ["fb.sc"], r'''
 plc::StepCounter step{7};
 void scan(){plc::write_word(0,123);step.update(plc::input(0),plc::input(1),plc::input(2));
  plc::output(0,step.bit(0));plc::output(1,step.bit(1));plc::output(2,step.bit(2));plc::output(3,step.bit(255));}
-''', [F(v) for v in [{},{1:1},{1:1},{},{1:1},{},{2:1},{0:1}]], {"words":[0],"bits":[0,1,2,3]},
-      [E([123],r) for r in [(1,0,0,0),(0,1,0,0),(0,1,0,0),(0,1,0,0),(0,0,1,0),(0,0,1,0),(0,1,0,0),(1,0,0,0)]],
-      "Generic pp155-158; middle transitions only, no guessed endpoint or ambiguous one-hot write.")),
+''', [F(v) for v in [{},{1:1},{1:1},{},{1:1},{},{2:1},{0:1},{1:1},{0:1},{1:1},{},{1:1}]], {"words":[0],"bits":[0,1,2,3]},
+      [E([123],r) for r in [(1,0,0,0),(0,1,0,0),(0,1,0,0),(0,1,0,0),(0,0,1,0),(0,0,1,0),(0,1,0,0),(1,0,0,0),
+                           (0,1,0,0),(1,0,0,0),(1,0,0,0),(1,0,0,0),(0,1,0,0)]],
+      "Machine Expert Basic 1.4 build 484, TM200CE40T simulator, gated SC update. Exclusive full-pin reset returned to step 0 after CD and CU. Retained CU history suppressed the next request until an executed neutral call."),
     C("G08_sc_middle_steps_neutral_full_pins_before_exclusive_reset", ["G08"], ["fb.sc"], r'''
 plc::StepCounter step{7};
 void scan(){

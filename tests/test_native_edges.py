@@ -23,7 +23,10 @@ class NativeEdgeTests(unittest.TestCase):
     def equivalent(self, program, frames, expected, source=None):
         def rows(p):
             m = Machine(p)
-            return [m.step(f.get("inputs", {}), f.get("dt_ms", 10)) for f in frames]
+            return [
+                m.step(f.get("inputs", {}), f.get("dt_ms", 10), f.get("timer_event"))
+                for f in frames
+            ]
 
         got = rows(program)
         self.assertEqual([r[: len(expected[0])] for r in got], expected)
@@ -77,6 +80,40 @@ class NativeEdgeTests(unittest.TestCase):
                 [1, 0, 1, 0, 1, 1, 0, 1],
             ],
         )
+
+    def test_native_input_edges_rebase_on_first_scan_after_stop_run(self):
+        program, source = self.compile("""void scan(){
+    if (plc::input_rising(0)) plc::inc_word(0);
+    if (plc::input_falling(0)) plc::inc_word(1);
+    plc::output(0,plc::read_word_bit(0,0));
+    plc::output(1,plc::read_word_bit(1,0));
+    plc::output(3,plc::input(0));
+}""")
+        frames = [
+            {"inputs": {0: True}, "timer_event": "stop"},
+            {"inputs": {0: True}, "timer_event": "run"},
+            {"inputs": {}},
+            {"inputs": {}, "timer_event": "stop"},
+            {"inputs": {0: True}},
+            {"inputs": {0: True}, "timer_event": "run"},
+            {"inputs": {}},
+            {"inputs": {0: True}},
+        ]
+        self.equivalent(
+            program, frames,
+            [[0,0,0,0], [0,0,0,1], [0,1,0,0], [0,1,0,0], [0,1,0,0],
+             [0,1,0,1], [0,0,0,0], [1,0,0,1]],
+            source,
+        )
+
+    def test_resumed_non_master_body_requires_a_fresh_input_sample(self):
+        machine = Machine(Program([["LDR %I0.0", "ST %Q0.0"]]))
+        self.assertTrue(machine.step({0: True})[0])
+        machine.timer_event("stop")
+        with self.assertRaisesRegex(CompileError, "fresh master cycle after STOP/RUN"):
+            machine.step({0: True}, 0, "run", master_cycle=False)
+        machine.begin_master_cycle({0: True})
+        self.assertFalse(machine.step({0: True}, 0, master_cycle=False)[0])
 
     def test_memory_event_is_delayed_and_survives_same_scan_writes(self):
         p = Program(
