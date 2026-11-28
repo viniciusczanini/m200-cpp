@@ -1,0 +1,12 @@
+[
+  {"dt_ms": 1, "inputs": {"2": true}},
+  {"dt_ms": 1, "inputs": {"0": true}},
+  {"dt_ms": 98, "inputs": {"0": true, "1": true}},
+  {"dt_ms": 1, "inputs": {"0": true, "1": true}},
+  {"dt_ms": 1, "inputs": {"0": true, "1": true}},
+  {"dt_ms": 0, "inputs": {"1": true}},
+  {"dt_ms": 1, "inputs": {"0": true, "1": true}},
+  {"dt_ms": 98, "inputs": {"0": true, "1": true}},
+  {"dt_ms": 1, "inputs": {"0": true, "1": true}},
+  {"dt_ms": 0}
+]

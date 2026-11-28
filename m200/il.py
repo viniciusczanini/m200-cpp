@@ -5,7 +5,7 @@ import re
 from .model import OUTPUT_BANKS, address, fail, output_index, timer_config, SYSTEM_RESETS
 from .scalar_constants import parse as constant_reference, validate as validate_constants, extent as constant_extent
 from .arithmetic import ArithmeticState
-from .timer_lifecycle import TimerLifecycle, EVENTS as TIMER_EVENTS, elapsed as timer_elapsed
+from .timer_lifecycle import RETAINED_POWER_RETURN, TRACE_EVENT_CODES, TimerLifecycle, elapsed as timer_elapsed
 from .scalar_numeric import Indeterminate, IndeterminateMemory, known, system_word
 from .rtc import RtcServices, reference as rtc_reference, validate_resources as validate_rtc, parse_exec as rtc_exec, READ_BITS as RTC_BITS
 from .registers import (
@@ -75,6 +75,9 @@ from .numeric import (
 )
 
 
+MAX_TASK_INSTRUCTIONS = 10_000
+
+
 def bit_operand(text, writable=False, *, program=None):
     status = status_reference(text)
     if status:
@@ -124,21 +127,30 @@ def _validate_flat(program, *, require_resource_use=True):
     if origins is not None:
         if not isinstance(origins, list) or len(origins) != len(program.rungs):
             fail("invalid source map metadata")
-        for origin in origins:
-            if not isinstance(origin, dict) or set(origin) - {
-                "file",
-                "line",
-                "column",
-                "generated",
-            }:
+        for rung, origin in zip(program.rungs, origins):
+            if not isinstance(origin, dict):
                 fail("invalid source origin metadata")
-            for key, value in origin.items():
-                if key in ("line", "column"):
-                    if type(value) is not int or value < 1:
-                        fail("invalid source location metadata")
-                elif not isinstance(value, str):
-                    fail("invalid source text metadata")
-    if sum(map(len, program.rungs)) > 10000:
+            locations, coalesced = (), ()
+            if "instruction_origins" in origin:
+                locations = origin["instruction_origins"]
+                if not isinstance(locations, list) or len(locations) != len(rung):
+                    fail("invalid instruction source map metadata")
+            if "coalesced_origins" in origin:
+                coalesced = origin["coalesced_origins"]
+                if not isinstance(coalesced, list) or not 2 <= len(coalesced) <= 16:
+                    fail("invalid coalesced source map metadata")
+            primary = {key: value for key, value in origin.items()
+                       if key not in ("instruction_origins", "coalesced_origins")}
+            for location in (primary, *locations, *coalesced):
+                if not isinstance(location, dict) or set(location) - {"file", "line", "column", "generated"}:
+                    fail("invalid source origin metadata")
+                for key, value in location.items():
+                    if key in ("line", "column"):
+                        if type(value) is not int or value < 1:
+                            fail("invalid source location metadata")
+                    elif not isinstance(value, str):
+                        fail("invalid source text metadata")
+    if sum(map(len, program.rungs)) > MAX_TASK_INSTRUCTIONS:
         fail("instruction budget exceeded")
     validate_rtc(program)
     timer_uses = set()
@@ -313,11 +325,13 @@ def _validate_flat(program, *, require_resource_use=True):
 class Machine:
     def __init__(
         self, program, communication_transport=None, *, instruction_limit=100000,
-        rtc=None, boolean_runtime=None
+        rtc=None, boolean_runtime=None, warm_start_model=False
     ):
         validate(program)
         if type(instruction_limit) is not int or not 1 <= instruction_limit <= 10000000:
             fail("invalid local execution limit")
+        if type(warm_start_model) is not bool:
+            fail("warm_start_model must be bool")
         self.program = program
         self.constants = dict(program.constants)
         self.boolean_images = BooleanImages(program, boolean_runtime)
@@ -351,6 +365,8 @@ class Machine:
         }
         self.instruction_limit = instruction_limit
         self.last_scan_instructions = None
+        self._warm_start_model = warm_start_model
+        self._warm_start_pending = False
         self.memory = [False] * 1024
         self.words = [0] * 8000
         self.index_error = False
@@ -489,6 +505,8 @@ class Machine:
             return bool(inputs.get(index, inputs.get(str(index), False)))
         if kind in OUTPUT_BANKS:
             return self.outputs[self.output_slot(kind, index)]
+        if index == 1 and self._warm_start_model:
+            return self._warm_start_pending
         if index in RTC_BITS:
             return self.rtc.bit(index)
         if index == 13:
@@ -690,20 +708,45 @@ class Machine:
             write_number(self.words, target, value)
 
     def timer(self, index, enabled):
-        if enabled:
+        timer = self.timers[index]
+        # A falling TOF input starts the delay using P even with IN false.
+        if enabled or (timer.kind == "TOF" and timer.previous):
             known(self.indeterminate_properties.get(f"%TM{index}.P"))
-        return self.timers[index].update(enabled, self.now)
+        return timer.update(enabled, self.now)
 
     def timer_event(self, event):
         """Apply host timer events and the observed STOP/RUN scan rules.
 
-        STOP/off suppress scans and leave the process image untouched here.
-        CPU-wide memory, restart flags and physical output fallback belong to
-        the owning lifecycle adapter.
+        STOP/off suppress scans, keep the process image, and retire local
+        communication. Cold restart restores configured block properties.
+        CPU-wide memory and physical output fallback belong to the owning
+        lifecycle adapter.
         """
         self.timer_control.apply(event, self.now)
         if event != "run":
             self.stop_resume_pending = event == "stop"
+        if event in ("power_off", "cold_restart"):
+            self._warm_start_pending = False
+        if event in ("stop", "power_off"):
+            self.communication.lifecycle(event)
+        elif event == "cold_restart":
+            # TimerLifecycle has restored each configured preset.
+            for index in self.timers:
+                self.indeterminate_properties.pop(f"%TM{index}.P", None)
+            # Keep callbacks outside an admitted scan. If cancellation raises,
+            # leave the VM stopped with all local communication retired.
+            self.timer_control.running = False
+            self.communication.lifecycle("cold")
+            self.timer_control.running = True
+
+    def retained_power_return(self):
+        """Resume an explicitly retained local image and arm its read-only %S1."""
+        if not self._warm_start_model:
+            fail("warm-start model is disabled")
+        if self.timer_control.powered:
+            fail("retained power return requires power_off")
+        self.timer_event("warm_restart")
+        self._warm_start_pending = True
 
     def advance_time(self, dt_ms):
         """Advance timers without executing IL (including while STOPped)."""
@@ -741,6 +784,12 @@ class Machine:
             self.edge_previous[ref] = current
         self.edge_sampled = True
 
+    def complete_master_cycle(self):
+        """Close a completed MAST scan owned by an explicit task adapter."""
+        if self.timer_control.running:
+            self.first = False
+            self._warm_start_pending = False
+
     def step(self, inputs=None, dt_ms=10, timer_event=None, *, master_cycle=True):
         if inputs is None:
             inputs = {}
@@ -760,7 +809,9 @@ class Machine:
             fail("master_cycle must be bool")
         if not master_cycle and dt_ms != 0:
             fail("non-master invocation requires dt_ms=0; owning scheduler advances time")
-        if timer_event is not None:
+        if timer_event == RETAINED_POWER_RETURN:
+            self.retained_power_return()
+        elif timer_event is not None:
             self.timer_event(timer_event)
         if not self.timer_control.running:
             self.advance_time(dt_ms)
@@ -808,6 +859,7 @@ class Machine:
                         not cancel if abort[0] == "LDN" else cancel,
                         self.now,
                         self.words,
+                        indeterminate=self.indeterminate,
                     )
                     continue
             acc = False
@@ -941,7 +993,7 @@ class Machine:
         self.rtc.advance(dt_ms)
         self.now += dt_ms
         if master_cycle:
-            self.first = False
+            self.complete_master_cycle()
         self.last_scan_instructions = executed
         return list(self.outputs)
 
@@ -953,7 +1005,7 @@ def validate_frames(frames):
         if not isinstance(frame, dict) or set(frame) - {"inputs", "dt_ms", "timer_event"}:
             fail("invalid trace frame")
         if "timer_event" in frame and (
-            type(frame["timer_event"]) is not str or frame["timer_event"] not in TIMER_EVENTS
+            type(frame["timer_event"]) is not str or frame["timer_event"] not in TRACE_EVENT_CODES
         ):
             fail("invalid timer lifecycle trace event")
         dt = frame.get("dt_ms", 10)

@@ -11,6 +11,13 @@ from .model import fail
 
 EVENT_CODES = {"stop": 1, "run": 2, "power_off": 3, "warm_restart": 4, "cold_restart": 5}
 EVENTS = frozenset(EVENT_CODES)
+RETAINED_POWER_RETURN = "retained_power_return"
+TRACE_EVENT_CODES = {**EVENT_CODES, RETAINED_POWER_RETURN: 6}
+
+
+def first_retained_power_return_scan(frames):
+    return next((scan for scan, frame in enumerate(frames, 1)
+                 if frame.get("timer_event") == RETAINED_POWER_RETURN), 0)
 
 
 def elapsed(value):

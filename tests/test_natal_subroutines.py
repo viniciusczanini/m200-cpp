@@ -191,6 +191,82 @@ class NatalSubroutineRegressions(unittest.TestCase):
             for name, cpp in (("original", source), ("reverse", reverse)):
                 self.assert_native(cpp, frames, expected, folder / name)
 
+    def test_mixed_width_scratch_survives_two_conditional_sr_returns(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            source = folder / "mixed-scratch.cpp"
+            source.write_text('''#include <plc.hpp>
+void leaf() {
+    plc::i32 wide = plc::read_dword(40);
+    if (plc::input(2)) return;
+    plc::write_dword(50,wide);
+}
+plc::Subroutine sr{0,leaf,"scratch isolation",2};
+void scan() {
+    plc::write_dword(40,65538);
+    if (plc::input(3)) plc::write_dword(40,131075);
+    plc::write_word(60,1111);
+    plc::write_word(61,2222);
+    plc::i16 first = plc::read_word(60);
+    sr.call(plc::input(0));
+    plc::write_word(100,first);
+    plc::i16 second = plc::read_word(61);
+    sr.call(plc::input(1));
+    plc::write_word(101,second);
+    plc::output(0,plc::read_word(100)==1111 && plc::read_word(101)==2222);
+}
+''')
+            # The caller's two words and the callee's double word occupy four
+            # distinct cells. This reference never enters the allocator.
+            reference = Program(
+                rungs=[
+                    ["LD 1", "[%MD40:=65538]"],
+                    ["LD %I0.3", "[%MD40:=131075]"],
+                    ["LD 1", "[%MW60:=1111]"],
+                    ["LD 1", "[%MW61:=2222]"],
+                    ["LD 1", "[%MW200:=%MW60]"],
+                    ["LD %I0.0", "SR0"],
+                    ["LD 1", "[%MW100:=%MW200]"],
+                    ["LD 1", "[%MW201:=%MW61]"],
+                    ["LD %I0.1", "SR0"],
+                    ["LD 1", "[%MW101:=%MW201]"],
+                    ["LD [%MW100=1111]", "AND [%MW101=2222]", "ST %Q0.0"],
+                ],
+                subroutines={
+                    0: SubroutineDefinition(0, "scratch isolation", 2, [
+                        ["LD 1", "[%MD202:=%MD40]"],
+                        ["LD %I0.2", "ENDC"],
+                        ["LD 1", "[%MD50:=%MD202]"],
+                    ]),
+                },
+            )
+            frames = [{"inputs": inputs} for inputs in (
+                {}, {"0": True}, {"0": True, "2": True, "3": True}, {"1": True, "3": True},
+                {"1": True, "2": True}, {"0": True, "1": True},
+                {"0": True, "1": True, "2": True, "3": True}, {},
+            )]
+            expected = [
+                {"output_mask": 1, "words": {"50": low, "51": high, "100": 1111, "101": 2222}}
+                for low, high in ((0, 0), (2, 1), (2, 1), (3, 2), (3, 2), (2, 1), (2, 1), (2, 1))
+            ]
+
+            programs, reverse, _ = self.roundtrip(compile_source(source), folder)
+            conservative = compile_source(source, optimize=False)
+            self.assert_trace((reference, conservative, *programs), frames, expected)
+            self.assert_native(source, frames, expected, folder / "original")
+            self.assert_native(reverse, frames, expected, folder / "reverse")
+
+            # Deliberately overlap the same backing cells in the reference.
+            # The first call clobbers the low word before the caller resumes.
+            overlapping = copy.deepcopy(reference)
+            leaf = overlapping.subroutines[0].rungs
+            leaf[0][1] = "[%MD200:=%MD40]"
+            leaf[2][1] = "[%MD50:=%MD200]"
+            machine = Machine(overlapping)
+            machine.step(frames[0]["inputs"])
+            self.assertFalse(machine.step(frames[1]["inputs"])[0])
+            self.assertEqual(machine.words[100:102], [2, 2222])
+
     def test_Drum_F_graph_inside_labelled_and_unlabelled_SR(self):
         for labelled in (False, True):
             with self.subTest(labelled=labelled), tempfile.TemporaryDirectory() as d:

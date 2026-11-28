@@ -1,0 +1,18 @@
+[
+  {"label": "known-buffer", "mask": 0, "words": {"100": 1234, "101": 0, "102": 0, "103": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "first-start", "mask": 2, "words": {"100": 1234, "101": 0, "102": 0}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []},
+  {"label": "first-pending-at-98ms", "mask": 2, "words": {"100": 1234, "101": 0, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "poll-error-at-99ms", "mask": 8, "words": {"100": 1234, "101": 255, "102": 6, "103": 0}, "modbus_starts": [], "modbus_events": [{"transaction": 1, "action": "transport error delivered", "reply": 1}, {"transaction": 1, "action": "cancel"}]},
+  {"label": "release-after-error", "mask": 0, "words": {"100": 1234, "101": 0, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "second-start", "mask": 2, "words": {"100": 1234, "101": 0, "102": 0}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []},
+  {"label": "second-pending-at-99ms", "mask": 2, "words": {"100": 1234, "101": 0, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "timeout-wins-over-poll-error-at-100ms", "mask": 8, "words": {"100": 1234, "101": 1, "102": 0}, "modbus_starts": [], "modbus_events": [{"transaction": 2, "action": "cancel"}]},
+  {"label": "release-after-timeout", "mask": 0, "words": {"100": 1234, "101": 0, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "third-start", "mask": 2, "words": {"100": 1234, "101": 0, "102": 0}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []},
+  {"label": "third-pending-at-99ms", "mask": 2, "words": {"100": 1234, "101": 0, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "abort-wins-over-timeout-and-poll-error", "mask": 4, "words": {"100": 1234, "101": 2, "102": 0}, "modbus_starts": [], "modbus_events": [{"transaction": 3, "action": "cancel"}]},
+  {"label": "release-after-abort-at-same-time", "mask": 0, "words": {"100": 1234, "101": 0, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "fourth-start-at-same-time", "mask": 2, "words": {"100": 1234, "101": 0, "102": 0}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []},
+  {"label": "stale-error-leaves-new-request-pending", "mask": 2, "words": {"100": 1234, "101": 0, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "fresh-response-updates-buffer", "mask": 1, "words": {"100": 4660, "101": 0, "102": 0, "103": 0}, "modbus_starts": [], "modbus_events": [{"transaction": 4, "action": "reply delivered", "reply": 1}]}
+]

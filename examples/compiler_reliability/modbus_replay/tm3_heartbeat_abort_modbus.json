@@ -1,0 +1,11 @@
+[
+  {"request": "0200110010", "replies": [{"after_ms": 4, "pdu": "02020100"}]},
+  {"request": "0200210010", "replies": [{"after_ms": 5, "pdu": "02020180"}]},
+  {"request": "0200210010", "replies": [
+    {"after_ms": 25, "pdu": "02020420"},
+    {"after_ms": 27, "pdu": "0202ffff"}
+  ]},
+  {"request": "0200110010", "replies": [{"after_ms": 15, "pdu": "02020200"}]},
+  {"request": "0200110010", "replies": [{"after_ms": 3, "pdu": "02020400"}]},
+  {"request": "0200210010", "replies": [{"after_ms": 3, "pdu": "020202c0"}]}
+]

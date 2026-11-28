@@ -1,0 +1,112 @@
+[
+  {
+    "label": "idle-before-first-ack",
+    "mask": 0, "words": {"100": 0},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "initial-ack",
+    "mask": 8, "words": {"100": 0},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "initial-permit-on-following-scan",
+    "mask": 24, "words": {"100": 0},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "authorized-request-before-outage",
+    "mask": 184, "words": {"100": 0},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []
+  },
+  {
+    "label": "authorized-reply-initializes-expansion",
+    "mask": 2147549659, "words": {"100": -32767},
+    "modbus_starts": [], "modbus_events": [{"transaction": 1, "action": "reply delivered", "reply": 1}]
+  },
+  {
+    "label": "release-keeps-confirmed-image",
+    "mask": 2147549339, "words": {"100": -32767},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "power-off-keeps-local-image",
+    "mask": 2147549339, "words": {"100": -32767},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "warm-return-clears-image-and-permission",
+    "mask": 4, "words": {"100": -32767},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "held-start-ack-and-permit-cannot-rearm",
+    "mask": 0, "words": {"100": -32767},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "release-held-inputs",
+    "mask": 0, "words": {"100": -32767},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "permit-first-cannot-arm",
+    "mask": 0, "words": {"100": -32767},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "ack-after-held-permit-cannot-advance",
+    "mask": 0, "words": {"100": -32767},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "release-reversed-inputs",
+    "mask": 0, "words": {"100": -32767},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "simultaneous-ack-and-permit-cannot-rearm",
+    "mask": 0, "words": {"100": -32767},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "request-started-while-disarmed",
+    "mask": 32, "words": {"100": -32767},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []
+  },
+  {
+    "label": "fresh-ack-with-permit-released",
+    "mask": 40, "words": {"100": -32767},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "permit-and-reply-from-unarmed-request",
+    "mask": 344, "words": {"100": -24571},
+    "modbus_starts": [], "modbus_events": [{"transaction": 2, "action": "reply delivered", "reply": 1}]
+  },
+  {
+    "label": "held-done-cannot-publish-after-rearm",
+    "mask": 88, "words": {"100": -24571},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "release-start-for-authorized-read",
+    "mask": 24, "words": {"100": -24571},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "request-started-while-armed",
+    "mask": 184, "words": {"100": -24571},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []
+  },
+  {
+    "label": "authorized-reply-restores-expansion",
+    "mask": 3221357018, "words": {"100": -16382},
+    "modbus_starts": [], "modbus_events": [{"transaction": 3, "action": "reply delivered", "reply": 1}]
+  },
+  {
+    "label": "release-keeps-rearmed-image",
+    "mask": 3221356698, "words": {"100": -16382},
+    "modbus_starts": [], "modbus_events": []
+  }
+]

@@ -170,6 +170,8 @@ def to_cpp(program, *, _local_context=False):
         "#include <plc.hpp>",
         "",
     ]
+    if not _local_context:
+        lines.append("plc::NativeOutputImage native_output_image{};")
     from .scalar_constants import cpp_declarations as constant_declarations, extent as constant_extent
     if constant_extent(program):
         lines.append("plc::ConstantMemory native_constant_image{%d};" % constant_extent(program))

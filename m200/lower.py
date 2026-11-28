@@ -2,6 +2,7 @@ from .model import Program, fail
 from .allocation import Storage
 from .indexed import is_indexed, is_bit_indexed
 from .numeric import Number, TYPES, boolean, expect, OPS
+from .scalar_constants import parse as constant_reference
 from .conversions import needs_word_snapshot
 from .rtc_native_words import assignment_source, needs_signed_carrier
 
@@ -45,7 +46,8 @@ class Lowerer:
     def rung(self, *lines):
         normalized = []
         materialize = self.materialize_constants or any(
-            line.split(maxsplit=1)[0] in ("BLK", "ENDC", "ENDCN") for line in lines
+            op in ("BLK", "ENDC", "ENDCN") or op.startswith("SR")
+            for line in lines for op in [line.split(maxsplit=1)[0]]
         )
         for line in lines:
             parts = line.split()
@@ -105,7 +107,11 @@ class Lowerer:
     def copy(self, value, name="temporary"):
         if isinstance(value, Number):
             out = self.word(value.kind, name)
-            if is_indexed(value.code) and self.guard is not None:
+            constant = constant_reference(value.code)
+            indexed = is_indexed(value.code) or (constant is not None and constant[2] is not None)
+            if indexed and self.guard is not None:
+                # Resolving either kind of indexed read can set %S20 or
+                # fault on a poisoned index. Evaluate it inside the branch.
                 self.numeric_assign(out, Number("literal", "0"))
                 end = self.new_label()
                 self.jump(end, self.guard, negate=True)

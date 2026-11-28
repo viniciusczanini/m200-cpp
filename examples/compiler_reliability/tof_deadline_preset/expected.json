@@ -1,0 +1,17 @@
+[
+  {"label": "initial-arm", "mask": 1, "words": {"70": 0, "71": 3}},
+  {"label": "first-fall", "mask": 1, "words": {"70": 0, "71": 3}},
+  {"label": "increase-at-29ms", "mask": 1, "words": {"70": 2, "71": 5}},
+  {"label": "still-on-at-original-deadline", "mask": 1, "words": {"70": 3, "71": 5}},
+  {"label": "one-ms-before-extended-deadline", "mask": 1, "words": {"70": 4, "71": 5}},
+  {"label": "increased-preset-expires-at-50ms", "mask": 0, "words": {"70": 5, "71": 5}},
+  {"label": "cold-restores-configured-preset", "mask": 1, "words": {"70": 0, "71": 3}},
+  {"label": "second-fall", "mask": 1, "words": {"70": 0, "71": 3}},
+  {"label": "stop-at-29ms-holds-image", "mask": 1, "words": {"70": 0, "71": 3}},
+  {"label": "run-increase-at-exact-deadline", "mask": 0, "words": {"70": 3, "71": 5}},
+  {"label": "held-low-same-clock", "mask": 0, "words": {"70": 3, "71": 5}},
+  {"label": "rearm-same-clock", "mask": 1, "words": {"70": 0, "71": 5}},
+  {"label": "new-fall-same-clock", "mask": 1, "words": {"70": 0, "71": 5}},
+  {"label": "next-cycle-stays-on-at-old-30ms-limit", "mask": 1, "words": {"70": 3, "71": 5}},
+  {"label": "next-cycle-expires-at-new-50ms-limit", "mask": 0, "words": {"70": 5, "71": 5}}
+]

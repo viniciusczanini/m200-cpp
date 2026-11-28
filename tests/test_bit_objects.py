@@ -13,6 +13,7 @@ from m200.reverse import to_cpp
 from m200.bits import memory_bits_used
 from m200.cli import report
 from m200.ladder_lowering import normalize
+from m200.scalar_numeric import Indeterminate
 
 
 class BitObjectTests(unittest.TestCase):
@@ -76,6 +77,34 @@ plc::write_m_bits_i16(8,8,0);plc::output(2,plc::read_m(7)&&plc::read_m(16)&&!plc
             [{}] * 2,
             [[True] * 3] * 2,
         )
+
+    def test_one_bit_memory_read_exports_without_native_partial_word_write(self):
+        program = self.compile(
+            "void scan(){plc::write_word(2,plc::read_m_bits_i16(0,1));}"
+        )
+        template = Path(__file__).parent / "fixtures/official_tm200ce40t_memory.smbp"
+        exported = write_project(program, template, self.work / "one-bit.smbp")
+        self.assertFalse(any("%M0:1" in line for rung in exported.rungs for line in rung))
+        for bit, neighbor in ((False, False), (False, True), (True, False), (True, True)):
+            machine = Machine(exported)
+            machine.memory[:2] = [bit, neighbor]
+            machine.words[2] = 65535
+            machine.step()
+            self.assertEqual(machine.words[2], int(bit))
+
+    def test_guarded_one_bit_memory_read_keeps_short_circuit_and_fault(self):
+        program = Program([["LD %I0.0", "[%MW2:=%M0:1]"]])
+        exported = normalize(program)
+        self.assertFalse(any("%M0:1" in line for rung in exported.rungs for line in rung))
+        for candidate in (program, exported):
+            machine = Machine(candidate)
+            machine.words[2] = 65535
+            machine.indeterminate_bits["%M0"] = Indeterminate("one-bit source")
+            machine.step({0: False})
+            self.assertEqual(machine.words[2], 65535)
+            with self.assertRaisesRegex(CompileError, "one-bit source"):
+                machine.step({0: True})
+            self.assertEqual(machine.words[2], 65535)
 
     def test_full_32_bit_representation_and_last_memory_region(self):
         self.equivalent(

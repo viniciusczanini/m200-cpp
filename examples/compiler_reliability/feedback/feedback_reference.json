@@ -1,0 +1,33 @@
+{
+  "format": "m200-cpp-il-v1",
+  "target": "TM200CE40T",
+  "rungs": [
+    ["LDR %I0.0", "ST %M3"],
+    ["LDR %I0.2", "ST %M4"],
+    ["BLK %TM0", "LD %I0.3", "IN", "END_BLK"],
+    ["BLK %TM1", "LDN %I0.3", "IN", "END_BLK"],
+    ["LD %TM0.Q", "S %M1"],
+    ["LD %TM1.Q", "R %M1"],
+    ["LD %I0.1", "R %M0"],
+    ["LD %M3", "ANDN %I0.1", "ANDN %I0.2", "ANDN %M2", "ANDN %I0.3", "ANDN %M1", "ANDN %M0", "ST %M5"],
+    ["LD %M5", "S %M0"],
+    ["LD %M5", "[%MW74:=%MW74+1]"],
+    ["LD %M0", "XOR %M1", "ST %M6"],
+    ["BLK %TM2", "LD %M6", "IN", "OUT_BLK", "LD Q", "ST %Q0.3", "END_BLK"],
+    ["LD %Q0.3", "ANDN %M2", "[%MW73:=%MW73+1]"],
+    ["LD %Q0.3", "S %M2"],
+    ["LD %Q0.3", "R %M0"],
+    ["LD %M4", "ANDN %Q0.3", "ANDN %M0", "ANDN %I0.3", "ANDN %M1", "R %M2"],
+    ["LD %M0", "ST %Q0.0"],
+    ["LD %M1", "ST %Q0.1"],
+    ["LD %M2", "ST %Q0.2"],
+    ["LD 1", "[%MW70:=%TM0.V]"],
+    ["LD 1", "[%MW71:=%TM1.V]"],
+    ["LD 1", "[%MW72:=%TM2.V]"]
+  ],
+  "timers": {
+    "0": {"kind": "TON", "milliseconds": 20, "base_ms": 10},
+    "1": {"kind": "TON", "milliseconds": 20, "base_ms": 10},
+    "2": {"kind": "TON", "milliseconds": 50, "base_ms": 10}
+  }
+}

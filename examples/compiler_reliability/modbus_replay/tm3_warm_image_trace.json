@@ -1,0 +1,19 @@
+[
+  {"dt_ms": 0},
+  {"dt_ms": 20, "inputs": {"0": true}},
+  {"dt_ms": 7, "inputs": {"0": true}},
+  {"dt_ms": 0, "inputs": {"0": true}},
+  {"dt_ms": 0},
+  {"dt_ms": 20, "inputs": {"0": true}},
+  {"dt_ms": 100, "inputs": {"0": true}},
+  {"dt_ms": 0, "inputs": {"0": true}, "timer_event": "power_off"},
+  {"dt_ms": 4, "inputs": {"0": true}, "timer_event": "retained_power_return"},
+  {"dt_ms": 0, "inputs": {"0": true}},
+  {"dt_ms": 0},
+  {"dt_ms": 20, "inputs": {"0": true}},
+  {"dt_ms": 7, "inputs": {"0": true}},
+  {"dt_ms": 0, "inputs": {"0": true}},
+  {"dt_ms": 0, "inputs": {"0": true}, "timer_event": "stop"},
+  {"dt_ms": 0, "inputs": {"0": true}, "timer_event": "run"},
+  {"dt_ms": 0, "inputs": {"0": true}}
+]

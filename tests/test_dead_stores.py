@@ -94,6 +94,56 @@ class DeadPrivateStoreTests(unittest.TestCase):
             machine.words[index] = word
             self.assertTrue(machine.step({})[0])
 
+    def test_unused_read_of_indeterminate_packed_output_keeps_the_fault(self):
+        program = self.compile("""void scan() {
+  plc::i16 unavailable = plc::div_i16(1,0);
+  plc::write_output_bits_i16(0,8,unavailable);
+  bool unused = plc::output_state(0);
+  plc::output(8,true);
+}""")
+        baseline = compile_source(self.source, optimize=False)
+        for candidate in (baseline, program):
+            machine = Machine(candidate)
+            with self.assertRaisesRegex(CompileError, "integer division by zero"):
+                machine.step()
+            self.assertFalse(machine.outputs[8])
+        evidence = program.metadata["dead_private_store_translation_validation"]
+        self.assertEqual(evidence["disproved"], 1)
+        witness = evidence["counterexamples"][0]["witness"]
+        self.assertEqual(witness["original"]["fault"], "%Q0.0")
+        self.assertIsNone(witness["candidate"]["fault"])
+
+    def test_synthetic_bit_extent_never_reads_indeterminate_user_memory(self):
+        self.compile("""plc::BitMemory bits{8};
+void scan() {
+  if (plc::input(0)) {
+    plc::i16 unavailable = plc::div_i16(1,0);
+    plc::write_m_bits_i16(0,8,unavailable);
+  }
+  plc::output(0,true);
+}""")
+        for optimize in (False, True):
+            with self.subTest(optimize=optimize):
+                machine = Machine(compile_source(self.source, optimize=optimize))
+                self.assertTrue(machine.step({0: True})[0])
+                self.assertIn("%M7", machine.indeterminate_bits)
+                self.assertTrue(machine.step({0: False})[0])
+
+    def test_synthetic_word_extent_never_reads_indeterminate_user_memory(self):
+        self.compile("""plc::WordMemory words{8};
+void scan() {
+  if (plc::input(0)) {
+    plc::write_word(7,plc::div_i16(1,0));
+  }
+  plc::output(0,true);
+}""")
+        for optimize in (False, True):
+            with self.subTest(optimize=optimize):
+                machine = Machine(compile_source(self.source, optimize=optimize))
+                self.assertTrue(machine.step({0: True})[0])
+                self.assertIsNotNone(machine.indeterminate.read(7, 1))
+                self.assertTrue(machine.step({0: False})[0])
+
     def test_discarded_timer_result_keeps_refresh_and_update(self):
         program = self.compile(
             "plc::Ton timer{0,1,10};void scan(){bool unused=timer.done();bool ignored=timer.update(plc::input(0));plc::output(0,timer.value()>=10);}"

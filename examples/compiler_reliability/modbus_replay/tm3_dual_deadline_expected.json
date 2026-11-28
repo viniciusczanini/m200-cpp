@@ -1,0 +1,61 @@
+[
+  {
+    "label": "seed-serial-word-and-expansion",
+    "mask": 2147549185, "words": {"100": -32767, "101": 0, "110": 0},
+    "modbus_starts": [], "modbus_events": [], "modbus_discards": []
+  },
+  {
+    "label": "old-adapter-starts-serial-token-one",
+    "mask": 2147549187, "words": {"100": -32767, "101": 0, "110": 0},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [], "modbus_discards": []
+  },
+  {
+    "label": "new-adapter-starts-ethernet-token-one",
+    "mask": 2147549191, "words": {"100": -32767, "101": 0, "110": 0},
+    "modbus_starts": [{"link": "ETH1", "id": 1}], "modbus_events": [], "modbus_discards": []
+  },
+  {
+    "label": "serial-99ms-ethernet-98ms",
+    "mask": 2147549191, "words": {"100": -32767, "101": 0, "110": 0},
+    "modbus_starts": [], "modbus_events": [], "modbus_discards": []
+  },
+  {
+    "label": "serial-100ms-ethernet-99ms",
+    "mask": 104, "words": {"100": -32767, "101": 1, "110": 16385},
+    "modbus_starts": [],
+    "modbus_events": [{"transaction": 1, "action": "cancel"}, {"transaction": 2, "action": "reply delivered", "reply": 1}],
+    "modbus_discards": [{"transaction": 1, "reply": 1, "reason": "canceled-ready"}]
+  },
+  {
+    "label": "serial-release-keeps-expansion-inhibited",
+    "mask": 96, "words": {"100": -32767, "101": 0, "110": 16385},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": [
+      {"transaction": 1, "reply": 2, "reason": "retired"},
+      {"transaction": 2, "reply": 2, "reason": "retired"}
+    ]
+  },
+  {
+    "label": "same-clock-serial-retry",
+    "mask": 98, "words": {"100": -32767, "101": 0, "110": 16385},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [], "modbus_discards": []
+  },
+  {
+    "label": "old-serial-duplicate-cannot-complete-retry",
+    "mask": 98, "words": {"100": -32767, "101": 0, "110": 16385},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": [{"transaction": 1, "reply": 3, "reason": "retired"}]
+  },
+  {
+    "label": "fresh-serial-reply-rearms-with-ethernet-done-held",
+    "mask": 2147614768, "words": {"100": -32766, "101": 0, "110": 16385},
+    "modbus_starts": [],
+    "modbus_events": [{"transaction": 3, "action": "reply delivered", "reply": 1}],
+    "modbus_discards": [{"transaction": 1, "reply": 4, "reason": "retired"}]
+  },
+  {
+    "label": "released-commands-hold-recovered-image",
+    "mask": 2147614720, "words": {"100": -32766, "101": 0, "110": 16385},
+    "modbus_starts": [], "modbus_events": [], "modbus_discards": []
+  }
+]

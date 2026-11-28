@@ -58,7 +58,13 @@ lifecycle Q/edge preservation and physical accuracy require native tests.
 Runtime P outside0..9999 still fails explicitly rather than inventing a native
 clamp, wrap, flag or recovery behavior.
 
+Machine Expert Basic 1.4 declares a 50 ms minimum simulator time base.
+In the local Schneider simulator session, a TON configured with a 10 ms base
+and a 20 ms preset displayed `V=5`. The exported diagnostic words matched
+the displayed timer values. The local 10 ms deadline traces exercise the
+documented nominal timer model separately from simulator timing.
+[Schneider Electric V1.4 Release Notes, p. 29](https://www.se.com/uk/en/download/document/MachineExpertBasicV1_4/)
+
 Sources read locally: EIO0000003289.04 pp103–104,107–119; EIO0000003281.04
 pp49–50,55; EIO0000002019.06 pp24–26; existing level map and pinned timer
 fixtures/research. `examples/timer_composition.cpp` is source-only usage.
-No test, build, validator, compiler, generator, editor or simulator was run.

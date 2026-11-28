@@ -1,0 +1,18 @@
+{
+  "rebind_at_ms": 2,
+  "initial": [
+    {"request": "0200110010", "replies": [
+      {"after_ms": 100, "pdu": "0202ffff"},
+      {"after_ms": 101, "pdu": "0202ffff"},
+      {"after_ms": 102, "pdu": "0202ffff"},
+      {"after_ms": 200, "pdu": "02020280"}
+    ]}
+  ],
+  "replacement": [
+    {"request": "0200210010", "replies": [
+      {"after_ms": 99, "pdu": "02020140"},
+      {"after_ms": 100, "pdu": "02020140"}
+    ]},
+    {"request": "0200110010", "replies": [{"after_ms": 99, "pdu": "02020280"}]}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "sha256": "18a9b490727a10af3faf49e61c203b32d346109482e219e6718a212b61d7418f",
+  "cpu": "TM200CE40T",
+  "native_editor": "EcoStruxure Machine Expert Basic 1.4 build 484",
+  "acquisition": "IL-only target rung converted to Ladder and saved by the official editor.",
+  "rung_index": 3,
+  "rung": [
+    "LD [ %MW20 = 1 ]",
+    "AND( %I0.0",
+    "ORN %I0.1",
+    "OR %I0.2",
+    ")",
+    "[ %MW21 := 3 ]"
+  ],
+  "graph": {
+    "comparison": [0, 0, "Down, Left, Right"],
+    "vertical_lines": [[1, 1, "Up, Down, Right"], [2, 1, "Up, Right"]],
+    "contacts": [[0, 2, "Down, Left, Right"], [1, 2, "Up, Down, Left"], [2, 2, "Up, Left"]],
+    "operation": [0, 9, "Left, Right"]
+  }
+}

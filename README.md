@@ -132,6 +132,22 @@ Start from an authentic TM200CE40T project created in Machine Expert Basic, with
 
 The new file is `output/blink-project/program.smbp`. Open it in Machine Expert Basic, inspect the Ladder, check the controller configuration and messages, and validate the behavior in the official simulator. Use a project matching your own device and installation as the template for your application; the included baseline is an example, not a replacement for your configuration. The input template is not modified.
 
+`compile`, `validate`, and `check` accept `--optimize-smbp scan` or `--optimize-smbp memory`
+with an SMBP profile. The default export can fold eligible input-edge guards while
+keeping packed output writes and can fold a private XOR guard into an eligible TON.
+The scan preference additionally permits jumps to shorten the longest execution path.
+The memory preference also tries to reuse compiler-owned bits and may add instructions
+to some paths. It can reevaluate an input conjunction from the stable scan image while
+keeping the original capture point for a timer output. The compiler retains the prior
+emission whenever the applicable proof cannot establish equivalence. For `compile`,
+see `report.json` for export metrics and proof results. The file `program.il`
+describes the frontend IR.
+
+For an isolated master task with serial master addressing and disabled network
+programming and server access, the memory preference can defer a phase write and reduce the
+configured WORD image. Its proof preserves the order of public writes, including writing
+the unchanged phase, and carries the source locations of the new branches into the SMBP.
+
 Preserve a backup of any existing controller program before working with a real installation. Validate the exact candidate and hardware behavior separately before considering a transfer. The [getting started guide](docs/GETTING_STARTED.md) explains the artifacts, trace format, template requirements, and editor workflow.
 
 ### 4. Read a supported project back as C++

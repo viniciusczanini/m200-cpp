@@ -1,0 +1,119 @@
+[
+  {
+    "label": "idle",
+    "mask": 0,
+    "words": {
+      "72": 0,
+      "73": 0,
+      "74": 0
+    }
+  },
+  {
+    "label": "fresh start before the deadline",
+    "mask": 1,
+    "words": {
+      "72": 0,
+      "73": 0,
+      "74": 1
+    }
+  },
+  {
+    "label": "held start at 49 ms",
+    "mask": 1,
+    "words": {
+      "72": 4,
+      "73": 0,
+      "74": 1
+    }
+  },
+  {
+    "label": "STOP at the exact discrepancy deadline",
+    "mask": 1,
+    "words": {
+      "72": 4,
+      "73": 0,
+      "74": 1
+    }
+  },
+  {
+    "label": "return to RUN with START held",
+    "mask": 0,
+    "words": {
+      "72": 0,
+      "73": 0,
+      "74": 1
+    }
+  },
+  {
+    "label": "held START remains blocked",
+    "mask": 0,
+    "words": {
+      "72": 0,
+      "73": 0,
+      "74": 1
+    }
+  },
+  {
+    "label": "release START to rearm",
+    "mask": 0,
+    "words": {
+      "72": 0,
+      "73": 0,
+      "74": 1
+    }
+  },
+  {
+    "label": "fresh start after RUN",
+    "mask": 1,
+    "words": {
+      "72": 0,
+      "73": 0,
+      "74": 2
+    }
+  },
+  {
+    "label": "discrepancy expires exactly at 50 ms",
+    "mask": 12,
+    "words": {
+      "72": 5,
+      "73": 1,
+      "74": 2
+    }
+  },
+  {
+    "label": "acknowledge without restarting held START",
+    "mask": 0,
+    "words": {
+      "72": 0,
+      "73": 1,
+      "74": 2
+    }
+  },
+  {
+    "label": "release ACK with START still held",
+    "mask": 0,
+    "words": {
+      "72": 0,
+      "73": 1,
+      "74": 2
+    }
+  },
+  {
+    "label": "release START after acknowledgement",
+    "mask": 0,
+    "words": {
+      "72": 0,
+      "73": 1,
+      "74": 2
+    }
+  },
+  {
+    "label": "a fresh start is accepted",
+    "mask": 1,
+    "words": {
+      "72": 0,
+      "73": 1,
+      "74": 3
+    }
+  }
+]

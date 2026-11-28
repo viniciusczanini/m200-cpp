@@ -1,0 +1,21 @@
+[
+  {"label": "first-run-with-permit", "mask": 72, "words": {"70": 0, "71": 0}},
+  {"label": "fresh-start-with-permit", "mask": 40, "words": {"70": 0, "71": 0}},
+  {"label": "permit-falls-and-grace-starts", "mask": 40, "words": {"70": 0, "71": 0}},
+  {"label": "feedback-starts-confirmation-ten-ms-later", "mask": 40, "words": {"70": 0, "71": 1}},
+  {"label": "both-deadlines-one-ms-away", "mask": 40, "words": {"70": 1, "71": 2}},
+  {"label": "stop-preserves-the-last-scan-image", "mask": 40, "words": {"70": 1, "71": 2}},
+  {"label": "run-at-confirmation-and-grace-expiry", "mask": 84, "words": {"70": 2, "71": 3}},
+  {"label": "restored-permit-with-start-and-ack-held", "mask": 24, "words": {"70": 0, "71": 0}},
+  {"label": "held-ack-cannot-rearm-after-start-release", "mask": 24, "words": {"70": 0, "71": 0}},
+  {"label": "release-before-fresh-ack", "mask": 24, "words": {"70": 0, "71": 0}},
+  {"label": "fresh-idle-ack-clears-block", "mask": 8, "words": {"70": 0, "71": 0}},
+  {"label": "release-ack", "mask": 8, "words": {"70": 0, "71": 0}},
+  {"label": "new-start-after-ack", "mask": 40, "words": {"70": 0, "71": 0}},
+  {"label": "feedback-and-new-grace-start-together", "mask": 40, "words": {"70": 0, "71": 0}},
+  {"label": "confirmation-pending-at-19ms", "mask": 40, "words": {"70": 1, "71": 1}},
+  {"label": "confirmation-at-20ms-within-grace", "mask": 2147549199, "words": {"70": 2, "71": 2}},
+  {"label": "completed-request-does-not-pulse-again", "mask": 8, "words": {"70": 0, "71": 2}},
+  {"label": "grace-still-valid-at-29ms-without-pending-request", "mask": 8, "words": {"70": 0, "71": 2}},
+  {"label": "grace-expiry-without-pending-request-does-not-latch-fault", "mask": 0, "words": {"70": 0, "71": 3}}
+]

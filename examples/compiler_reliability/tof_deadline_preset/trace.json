@@ -1,0 +1,17 @@
+[
+  {"dt_ms": 0, "inputs": {"0": true, "2": true}},
+  {"dt_ms": 29, "inputs": {"2": true}},
+  {"dt_ms": 1, "inputs": {"1": true}},
+  {"dt_ms": 19},
+  {"dt_ms": 1},
+  {"dt_ms": 0},
+  {"dt_ms": 0, "timer_event": "cold_restart", "inputs": {"0": true, "2": true}},
+  {"dt_ms": 29, "inputs": {"2": true}},
+  {"dt_ms": 1, "timer_event": "stop"},
+  {"dt_ms": 0, "timer_event": "run", "inputs": {"1": true}},
+  {"dt_ms": 0, "inputs": {"2": true}},
+  {"dt_ms": 0, "inputs": {"0": true, "2": true}},
+  {"dt_ms": 30, "inputs": {"2": true}},
+  {"dt_ms": 20},
+  {"dt_ms": 0}
+]

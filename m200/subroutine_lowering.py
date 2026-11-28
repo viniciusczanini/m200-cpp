@@ -3,7 +3,9 @@
 import copy
 
 from .bits import memory_bits_used
+from .edge_functions import NATIVE_SUBROUTINE_PROOFS
 from .numeric import memory_words_used
+from .ladder_lowering import NATIVE_LOWERING_PROOFS
 from .subroutine_contexts import context_view, context_views, static_operand_view
 from .flow import destinations
 
@@ -20,6 +22,7 @@ def normalize_contexts(program, normalize):
     reserved_labels = set().union(*(set(destinations(view)) for _, view in context_views(result)))
     initializers, initializer_origins = [], []
     summaries = {}
+    proofs = {}
     for number in program.subroutines:
         definition = result.subroutines[number]
         view = context_view(result, definition, resources=True)
@@ -45,6 +48,10 @@ def normalize_contexts(program, normalize):
         )
         if normalized.metadata.get("native_logic_normalization") != view.metadata.get("native_logic_normalization"):
             summaries[str(number)] = normalized.metadata["native_logic_normalization"]
+        checks = {name: normalized.metadata[name] for name in NATIVE_LOWERING_PROOFS
+                  if name in normalized.metadata and normalized.metadata[name] != view.metadata.get(name)}
+        if checks:
+            proofs[str(number)] = checks
     if initializers:
         result.rungs = initializers + result.rungs
         result.metadata["rung_origins"] = initializer_origins + result.metadata.get(
@@ -53,4 +60,6 @@ def normalize_contexts(program, normalize):
     result = normalize(result, _contexts_done=True)
     if summaries:
         result.metadata["subroutine_logic_normalization"] = summaries
+    if proofs:
+        result.metadata[NATIVE_SUBROUTINE_PROOFS] = proofs
     return result

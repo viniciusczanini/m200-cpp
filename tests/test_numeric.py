@@ -2,6 +2,7 @@ import math
 import random
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from m200.frontend import compile_source
@@ -81,6 +82,8 @@ plc::output(1,plc::read_dword(2)==1065353216);
         self.assertEqual(machine.words[4:6], [21845, 43690])
 
         program = self.compile(body)
+        proof = program.metadata["literal_word_pair_translation_validation"]
+        self.assertEqual(proof["proved"], 1)
         project = self.work / "packed-words.smbp"
         write_project(program, Path(__file__).parent / "fixtures/synthetic.smbp", project)
         imported = load_project(project)
@@ -107,6 +110,48 @@ plc::output(1,plc::read_dword(2)==1065353216);
         machine, rows = self.equivalent(body, frames)
         self.assertEqual([row[0] for row in rows], [True, False])
         self.assertEqual(machine.words[4:8], [1, 2, 3, 4])
+
+    def test_serial_increment_with_a_normally_closed_guard_exports_as_one_rung(self):
+        rung = [
+            "LD %M4",
+            "ANDN %M2",
+            "OPER [%MW1:=%MW2 + 1]",
+            "[%MW2:=%MW1]",
+        ]
+        template = Path(__file__).parent / "fixtures" / "official_tm200ce40t_memory.smbp"
+        project = self.work / "serial-increment.smbp"
+        write_project(Program([rung]), template, project)
+        restored = load_project(project)
+        self.assertEqual(restored.rungs, [rung])
+
+        entity = ET.parse(project).find(".//RungEntity")
+        self.assertEqual(entity.findtext("IsLadderSelected"), "true")
+        binding = [
+            (part.findtext("ElementType"), part.findtext("Column"), part.findtext("ChosenConnection"))
+            for part in entity.findall("./LadderElements/LadderEntity")
+            if part.findtext("ElementType") != "Line"
+        ]
+        self.assertEqual(binding, [
+            ("NormalContact", "0", "Left, Right"),
+            ("NegatedContact", "1", "Left, Right"),
+            ("Comparison", "2", "Left, Right"),
+            ("Operation", "9", "Left, Right"),
+        ])
+
+        for enabled, inhibited in ((False, False), (True, True), (True, False)):
+            with self.subTest(enabled=enabled, inhibited=inhibited):
+                machine = Machine(restored)
+                machine.write("%M4", enabled)
+                machine.write("%M2", inhibited)
+                machine.words[1:3] = [777, 123]
+                machine.indeterminate.words[2] = (1, "counter input unavailable")
+                machine.step()
+                should_write = enabled and not inhibited
+                self.assertEqual(machine.words[2], 777 if should_write else 123)
+                self.assertEqual(machine.indeterminate.words[2], (
+                    65535 if should_write else 1, "counter input unavailable",
+                ))
+                self.assertFalse(machine.arithmetic.overflow)
 
     def test_integer_boundaries_bit_logic_and_shifts(self):
         _, got = self.equivalent(

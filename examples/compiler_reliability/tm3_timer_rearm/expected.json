@@ -1,0 +1,17 @@
+[
+  {"label": "neutral", "mask": 0, "words": {"70": 0, "80": 0, "81": 0}},
+  {"label": "first-start-edge", "mask": 0, "words": {"70": 0, "80": 1, "81": 0}},
+  {"label": "pending-one-ms-before-deadline", "mask": 0, "words": {"70": 2, "80": 1, "81": 0}},
+  {"label": "stop-holds-pending-image", "mask": 0, "words": {"70": 2, "80": 1, "81": 0}},
+  {"label": "fault-and-ready-tie-on-run", "mask": 32769, "words": {"70": 3, "80": 0, "81": 1}},
+  {"label": "next-scan-at-same-time", "mask": 1, "words": {"70": 0, "80": 0, "81": 1}},
+  {"label": "ack-with-start-held", "mask": 1, "words": {"70": 0, "80": 0, "81": 1}},
+  {"label": "release-start-with-ack-still-held", "mask": 1, "words": {"70": 0, "80": 0, "81": 1}},
+  {"label": "release-ack", "mask": 1, "words": {"70": 0, "80": 0, "81": 1}},
+  {"label": "fresh-neutral-ack", "mask": 0, "words": {"70": 0, "80": 0, "81": 0}},
+  {"label": "new-start-edge", "mask": 0, "words": {"70": 0, "80": 1, "81": 0}},
+  {"label": "fresh-cycle-at-29ms", "mask": 0, "words": {"70": 2, "80": 1, "81": 0}},
+  {"label": "fresh-cycle-at-30ms-pulses-expansion", "mask": 2147581952, "words": {"70": 3, "80": 0, "81": 0}},
+  {"label": "fresh-pulse-is-one-scan", "mask": 0, "words": {"70": 0, "80": 0, "81": 0}},
+  {"label": "held-start-does-not-retrigger", "mask": 0, "words": {"70": 0, "80": 0, "81": 0}}
+]

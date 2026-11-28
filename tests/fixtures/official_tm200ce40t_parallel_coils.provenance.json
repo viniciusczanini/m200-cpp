@@ -1,0 +1,13 @@
+{
+  "sha256": "218ed1bf4c15c54ef88d6e9ee52f09dd12004df44d13dec6bddb69f378bb2740",
+  "cpu": "TM200CE40T",
+  "native_editor": "EcoStruxure Machine Expert Basic 1.4 build 484",
+  "acquisition": "IL-only mixed coil rungs converted to Ladder and saved in the native editor.",
+  "rung": ["LD %M3", "AND %I0.1", "AND %I0.2", "R %M10", "S %M12"],
+  "graph": {
+    "last_common_contact": [0, 2, "Down, Left, Right"],
+    "branch_connector": [1, 2, "Up, Right"],
+    "reset_coil": [0, 10, "Left"],
+    "set_coil": [1, 10, "Left"]
+  }
+}

@@ -1,0 +1,6 @@
+[
+  {"request": "0f00110010022a00", "replies": [{"after_ms": 100, "kind": "broadcast"}, {"after_ms": 104, "kind": "broadcast"}]},
+  {"request": "0f00110010022a00", "replies": [{"after_ms": 99, "kind": "broadcast"}]},
+  {"request": "0f00110010022a00", "replies": [{"after_ms": 100, "kind": "broadcast"}]},
+  {"request": "0f00110010022a00", "replies": [{"after_ms": 99, "pdu": "0f00110010"}]}
+]

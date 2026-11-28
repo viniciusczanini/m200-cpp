@@ -1,0 +1,11 @@
+[
+  {"label": "initial-scan", "mask": 0, "words": {"100": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "initial-request", "mask": 0, "words": {"100": 0}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []},
+  {"label": "before-timeout", "mask": 0, "words": {"100": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "stop-at-timeout", "mask": 0, "words": {"100": 0}, "modbus_starts": [], "modbus_events": [{"transaction": 1, "action": "cancel"}]},
+  {"label": "run-held-start", "mask": 0, "words": {"100": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "release-after-run", "mask": 0, "words": {"100": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "start-held-without-permissive", "mask": 0, "words": {"100": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "permissive-restored-at-same-time", "mask": 0, "words": {"100": 0}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []},
+  {"label": "fresh-response-after-stale-duplicate", "mask": 1, "words": {"100": 4660}, "modbus_starts": [], "modbus_events": [{"transaction": 2, "action": "reply delivered", "reply": 1}]}
+]

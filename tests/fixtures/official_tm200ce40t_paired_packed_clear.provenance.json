@@ -1,0 +1,78 @@
+{
+  "editor": "Schneider EcoStruxure Machine Expert - Basic 1.4 build 484",
+  "board": "TM200CE40T",
+  "functional_level_token": "FunctLevelMan21_0",
+  "method": "Machine Expert Basic converted the authored IL-only probe rung to LD and saved the project.",
+  "sha256": "9f22d01bb62e129ec820ff6bf0195350668b3cf03ec55984fe28765c61a3eeeb",
+  "rung_index": 4,
+  "rung": [
+    "LD %I0.0",
+    "OPER [ %Q0.0:4 := 0 ]",
+    "[ %M0:3 := 0 ]"
+  ],
+  "geometry": [
+    [
+      "NormalContact",
+      "%I0.0",
+      0,
+      0,
+      "Left, Right"
+    ],
+    [
+      "Comparison",
+      "%Q0.0:4 := 0",
+      0,
+      1,
+      "Left, Right"
+    ],
+    [
+      "Line",
+      "",
+      0,
+      3,
+      "Left, Right"
+    ],
+    [
+      "Line",
+      "",
+      0,
+      4,
+      "Left, Right"
+    ],
+    [
+      "Line",
+      "",
+      0,
+      5,
+      "Left, Right"
+    ],
+    [
+      "Line",
+      "",
+      0,
+      6,
+      "Left, Right"
+    ],
+    [
+      "Line",
+      "",
+      0,
+      7,
+      "Left, Right"
+    ],
+    [
+      "Line",
+      "",
+      0,
+      8,
+      "Left, Right"
+    ],
+    [
+      "Operation",
+      "%M0:3 := 0",
+      0,
+      9,
+      "Left, Right"
+    ]
+  ]
+}

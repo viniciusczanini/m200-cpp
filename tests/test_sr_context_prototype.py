@@ -389,6 +389,30 @@ void scan(){plc::write_word(0,10);plc::write_word(1,0);plc::output(1,false);plc:
         self.assertEqual(resources["master_rungs"], 10)
         self.assertEqual(resources["subroutine_definitions"], 2)
 
+    def test_smbp_source_map_uses_the_free_pou_section_and_its_own_rung_numbers(self):
+        import json
+        from xml.etree import ElementTree as ET
+        from m200.cli import build_artifacts
+
+        program = candidate(63, "ENDC")
+        leaf = program.subroutines[63]
+        leaf.origins = [{"file": "leaf.cpp", "line": i + 10} for i in range(len(leaf.rungs))]
+        program.subroutines[1] = SubroutineDefinition(1, "helper", 3, [["LD %I0.2", "ST %Q0.4"]])
+        template = Path(__file__).parent / "fixtures" / "official_tm200ce40t_subroutine_sr63.smbp"
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "program"
+            build_artifacts(program, output, template)
+            mapping = json.loads((output / "source-map.json").read_text())["smbp"]
+            self.assertEqual(mapping["master"]["section_number"], 0)
+            section = mapping["subroutines"]["63"]
+            nodes = ET.parse(output / "program.smbp").findall(".//Subroutines/Subroutine")
+            self.assertEqual(list(mapping["subroutines"]), [node.findtext("Number") for node in nodes])
+            native = next(node for node in nodes if node.findtext("Number") == "63")
+            self.assertEqual(section["section_number"], int(native.findtext("SectionNumber")))
+            self.assertEqual([row["name"] for row in section["rungs"]],
+                             [row.findtext("Name") for row in native.findall("Rungs/RungEntity")])
+            self.assertEqual(section["rungs"][0]["origins"], [{"file": "leaf.cpp", "line": 10}])
+
     def test_reverse_rebuild_preserves_identity_and_current_level_behavior(self):
         from m200.frontend import compile_source
 

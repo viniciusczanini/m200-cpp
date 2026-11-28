@@ -1,0 +1,12 @@
+[
+  {"dt_ms": 0, "inputs": {"0": true, "2": true}},
+  {"dt_ms": 7, "inputs": {"3": true}},
+  {"dt_ms": 23, "timer_event": "stop"},
+  {"dt_ms": 0, "inputs": {"0": true}, "timer_event": "run"},
+  {"dt_ms": 0},
+  {"dt_ms": 29, "inputs": {"2": true, "4": true}},
+  {"dt_ms": 1},
+  {"dt_ms": 0},
+  {"dt_ms": 0, "inputs": {"2": true, "3": true}},
+  {"dt_ms": 0, "inputs": {"2": true}}
+]

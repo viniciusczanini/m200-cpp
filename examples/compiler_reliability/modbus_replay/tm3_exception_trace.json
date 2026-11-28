@@ -1,0 +1,21 @@
+[
+  {"dt_ms": 0},
+  {"dt_ms": 4, "inputs": {"0": true}},
+  {"dt_ms": 0, "inputs": {"0": true}},
+  {"dt_ms": 0},
+  {"dt_ms": 98, "inputs": {"0": true}},
+  {"dt_ms": 1, "inputs": {"0": true}},
+  {"dt_ms": 0, "inputs": {"0": true}},
+  {"dt_ms": 0},
+  {"dt_ms": 98, "inputs": {"0": true}},
+  {"dt_ms": 1, "inputs": {"0": true}},
+  {"dt_ms": 0, "inputs": {"0": true, "1": true}},
+  {"dt_ms": 0, "inputs": {"1": true}},
+  {"dt_ms": 1},
+  {"dt_ms": 0, "inputs": {"1": true}},
+  {"dt_ms": 0},
+  {"dt_ms": 1, "inputs": {"0": true}},
+  {"dt_ms": 7, "inputs": {"0": true}},
+  {"dt_ms": 0, "inputs": {"0": true}},
+  {"dt_ms": 0}
+]

@@ -75,10 +75,35 @@ Stopping and relaunching the simulator also discarded the counters. Local
 tests represent Initialize Controller by creating a fresh VM or SDK process,
 followed by STOP and the first RUN scan.
 
-The editor compiled a read-only %S1 contact for TM200CE40T. Its value in the
-VM and SDK comes from the external Boolean provider. Warm restart with data
-restored after a power outage remains unverified. Native M-edge history across
-STOP/RUN and physical output fallback also remain unverified.
+### Explicit retained power return
+
+The editor compiled a read-only `%S1` contact for TM200CE40T. The default VM
+and native SDK read `%S1` through the external Boolean provider. Schneider
+defines the flag as high after backed power return and cleared at the end of
+the first complete scan. The programming guide documents automatic saving of
+`%MW0` through `%MW2999` and `%M0` through `%M499` on the TM200, and describes
+how saved values can reappear even after a cold start. A retained word is
+therefore insufficient evidence that a warm start happened.
+[Schneider FA374315](https://www.se.com/in/en/faqs/FA374315/) ·
+[M100/M200 Programming Guide EIO0000002019.06, p. 34](https://www.se.com/mk/en/download/document/EIO0000002019/)
+
+A local host that already holds the retained image can construct
+`Machine(program, warm_start_model=True)`, apply `timer_event("power_off")`,
+then call `retained_power_return()`. The `PLC_NATIVE` equivalents are
+`plc::detail::enable_warm_start_model()`,
+`plc::detail::timer_event(plc::detail::TimerEvent::power_off)`, and
+`plc::detail::retained_power_return()`. The flag is available throughout the
+first completed master scan. `Machine.step()` completes a master scan by
+default. Explicit task adapters call `Machine.complete_master_cycle()` or
+`plc::detail::complete_scan()` after successful completion. Stopped or aborted
+scans leave the pulse armed. A subsequent power-off or timer cold restart clears
+an unconsumed pulse. Existing timer-only `warm_restart` calls keep their timer
+scope.
+
+The local VM and SDK tests verify this flag and the supplied M/MW image with
+the explicit host event. A physical warm return still needs observation of
+the first `%S1` scan and its native I/M and expression-edge history. Native
+M-edge history across STOP/RUN and physical output fallback also remain open.
 
 Reverse uses actual opcodes/addresses/configuration, never an embedded C++ copy.
 Sources: local G=EIO0000003289.04 pp20,27,37–48,82–83;

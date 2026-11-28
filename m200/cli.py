@@ -8,18 +8,20 @@ import tempfile
 from pathlib import Path
 
 from . import __version__
+from .check import check_recording_failure, check_source
 from .frontend import compile_source
 from .il import Machine, validate, validate_frames
 from .model import CompileError, Program, fail
-from .native import run_native
-from .project import load_project, read_template, template_tm3dq16t, write_project
+from .project import SMBP_OPTIMIZATIONS, load_project, read_template, write_project
 from .reverse import to_cpp
 from .jsonio import loads
 from .capabilities import summary as capability_summary, catalogue, lookup
 from .numeric import OPS, READS, WRITES, TYPES, memory_words_used
 from .bits import memory_bits_used
-from .edge_functions import parse as expression_edge
+from .edge_functions import NATIVE_SUBROUTINE_PROOFS, parse as expression_edge
 from .communication import KINDS
+from .build_output import stage_build
+from .timer_lifecycle import first_retained_power_return_scan
 
 ARTIFACTS = {
     "program.m200.json",
@@ -83,72 +85,151 @@ def source_map(program):
     return result
 
 
-def build_artifacts(program, output, template=None):
+def _write_artifact_text(path, text):
+    if path.write_text(text, encoding="utf-8") != len(text):
+        raise OSError(f"short write for staged artifact {path.name}")
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def build_artifacts(program, output, template=None, *, strict=False, smbp_optimization=None):
+    if smbp_optimization is not None and template is None:
+        fail("--optimize-smbp requires an SMBP template")
     if program.subroutines:
         validate(program)
-    out = Path(output)
-    if out.exists():
-        if not out.is_dir() or any(
-            p.name not in ARTIFACTS or not p.is_file() for p in out.iterdir()
-        ):
-            fail(
-                "output contains files not owned by this compiler; choose another directory"
-            )
-        if any(out.iterdir()) and not (out / "report.json").exists():
-            fail("existing output has no compiler report; choose another directory")
-        if (out / "report.json").exists():
-            previous = loads((out / "report.json").read_text())
-            if not isinstance(previous, dict) or previous.get("tool") != "m200-cpp":
-                fail("output report is not owned by this compiler")
-            owned = previous.get("artifacts", {})
-            if not isinstance(owned, dict):
-                fail("invalid previous artifact manifest")
-            if any(
-                p.name != "report.json" and p.name not in owned for p in out.iterdir()
-            ):
-                fail(
-                    "existing file is absent from the previous artifact manifest; choose another output directory"
-                )
-            for name, digest in owned.items():
-                if name not in ARTIFACTS:
-                    fail("invalid previous artifact manifest")
-                path = out / name
-                if (
-                    path.exists()
-                    and hashlib.sha256(path.read_bytes()).hexdigest() != digest
-                ):
-                    fail(
-                        "an existing generated file was modified; choose another output directory"
-                    )
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".m200-build-", dir=str(out.parent)) as d:
-        stage = Path(d)
-        (stage / "program.m200.json").write_text(
-            json.dumps(program.as_dict(), indent=2) + "\n"
-        )
-        (stage / "program.il").write_text(render_il(program))
-        (stage / "program.audit.cpp").write_text(to_cpp(program))
-        (stage / "source-map.json").write_text(
-            json.dumps(source_map(program), indent=2) + "\n"
-        )
+    if template:
+        from .ladder_lowering import NATIVE_LOWERING_PROOFS, prepare_native_program
+
+        template = read_template(template)
+        program = prepare_native_program(program, template.root.findtext("ManagementLevel"))
+    if strict:
+        _require_strict_analysis(program, native=bool(template))
+    if template:
+        from .source_diagnostics import native_compatibility_diagnostics, native_compile_errors
+
+        errors = list(native_compile_errors(program))
+        if errors:
+            fail("\n".join(["native project rejected", *map(_format_diagnostic, errors)]))
+        compatibility = native_compatibility_diagnostics(program)
+    rendered_hashes = {}
+    retained_output_entries = []
+    with stage_build(output, ARTIFACTS, rendered_hashes=rendered_hashes,
+                     retained_output_entries=retained_output_entries) as stage:
+        rendered_hashes.update({
+            "program.m200.json": _write_artifact_text(
+                stage / "program.m200.json", json.dumps(program.as_dict(), indent=2) + "\n"
+            ),
+            "program.il": _write_artifact_text(stage / "program.il", render_il(program)),
+            "program.audit.cpp": _write_artifact_text(stage / "program.audit.cpp", to_cpp(program)),
+        })
+        mapping = source_map(program)
         result = report(program)
         result["project_generated"] = bool(template)
         if template:
-            generated = write_project(program, template, stage / "program.smbp")
+            project_path = stage / "program.smbp"
+            mapping["smbp"] = {}
+            generated = write_project(
+                program, template, project_path, source_mapping=mapping["smbp"], optimization=smbp_optimization,
+            )
+            if smbp_optimization is not None:
+                result["smbp_optimization"] = smbp_optimization
             result["generated_project_resources"] = report(generated)["resources"]
-        result["artifacts"] = {
-            f.name: hashlib.sha256(f.read_bytes()).hexdigest()
-            for f in sorted(stage.iterdir())
-        }
-        (stage / "report.json").write_text(json.dumps(result, indent=2) + "\n")
-        out.mkdir(exist_ok=True)
-        staged = {p.name for p in stage.iterdir()}
-        for old in out.iterdir():
-            if old.name not in staged:
-                old.unlink()
-        for f in stage.iterdir():
-            os.replace(f, out / f.name)
+            native_proofs = {family: generated.metadata[family]
+                             for family in (*NATIVE_LOWERING_PROOFS, NATIVE_SUBROUTINE_PROOFS)
+                             if family in generated.metadata}
+            if native_proofs:
+                result["metadata"] = {**result["metadata"], **native_proofs}
+            if compatibility:
+                result["native_compatibility_diagnostics"] = compatibility
+            rendered_hashes[project_path.name] = generated.metadata["project_sha256"]
+        rendered_hashes["source-map.json"] = _write_artifact_text(
+            stage / "source-map.json", json.dumps(mapping, indent=2) + "\n"
+        )
+        result["artifacts"] = dict(sorted(rendered_hashes.items()))
+        if retained_output_entries:
+            result["retained_output_entries"] = retained_output_entries
+        rendered_hashes["report.json"] = _write_artifact_text(
+            stage / "report.json", json.dumps(result, indent=2) + "\n"
+        )
     return result
+
+
+def _compile_candidate(source, template_path):
+    template = read_template(template_path) if template_path else None
+    program = compile_source(source, tm3dq16t=bool(template and template.tm3dq16t))
+    validate(program)
+    return program, template
+
+
+def _source_analysis(program, *, strict, native=False):
+    from .source_diagnostics import analyze, native_compile_errors
+
+    analysis = analyze(program, native=native)
+    errors = list(native_compile_errors(program)) if native else []
+    if errors:
+        existing = {(error["code"], frozenset(error["locations"][0].items())) for error in errors}
+        analysis["diagnostics"] = errors + [
+            diagnostic for diagnostic in analysis["diagnostics"]
+            if (diagnostic["code"], frozenset(diagnostic["locations"][0].items())) not in existing
+        ]
+        return "native_errors_rejected", analysis
+    if strict and analysis["coverage"]["status"] != "complete":
+        return "analysis_incomplete", analysis
+    if strict and analysis["diagnostics"]:
+        return "warnings_rejected", analysis
+    return "validation_passed", analysis
+
+
+def _source_location(location):
+    if "file" in location and "line" in location:
+        address = f"{location['file']}:{location['line']}"
+        if "column" in location:
+            address += f":{location['column']}"
+        return address
+    context = f"SR{location['subroutine']} " if "subroutine" in location else ""
+    return f"{context}rung {location['rung']} instruction {location['instruction']}"
+
+
+def _format_diagnostic(diagnostic):
+    locations = ", ".join(map(_source_location, diagnostic["locations"]))
+    return f"{locations}: {diagnostic['message']} ({diagnostic['rule']})"
+
+
+def _require_strict_analysis(program, *, native=False):
+    status, analysis = _source_analysis(program, strict=True, native=native)
+    if status == "validation_passed":
+        return
+    reasons = ["strict PLC validation rejected the build"]
+    if status == "analysis_incomplete":
+        reasons.append("PLC analysis incomplete: " + ", ".join(analysis["coverage"]["limits"]))
+    reasons.extend(map(_format_diagnostic, analysis["diagnostics"]))
+    fail("\n".join(reasons))
+
+
+def _validate_source(source, template_path, strict, smbp_optimization=None):
+    program, template = _compile_candidate(source, template_path)
+    if template:
+        from .ladder_lowering import prepare_native_program
+
+        program = prepare_native_program(program, template.root.findtext("ManagementLevel"))
+    to_cpp(program)
+    status, analysis = _source_analysis(program, strict=strict, native=bool(template))
+    checks = {"cpp_and_profile": "passed", "il": "passed", "reverse_cpp": "passed"}
+    if template and status == "validation_passed":
+        with tempfile.TemporaryDirectory(prefix="m200-validate-") as directory:
+            write_project(program, template, Path(directory) / "program.smbp", optimization=smbp_optimization)
+        checks["smbp"] = "passed"
+    elif template:
+        checks["smbp"] = {
+            "analysis_incomplete": "skipped_due_to_incomplete_analysis",
+            "warnings_rejected": "skipped_due_to_warnings",
+            "native_errors_rejected": "skipped_due_to_native_errors",
+        }[status]
+    return {
+        "status": status,
+        "source": program.metadata["source"],
+        "checks": checks,
+        **analysis,
+    }
 
 
 def decompile_file(source, output):
@@ -168,26 +249,27 @@ def decompile_file(source, output):
     if any(p.exists() or p.is_symlink() for p in destinations):
         fail("decompile output already exists; choose a new output path")
     original = source.read_bytes()
-    program = read_program(source)
-    if source.read_bytes() != original:
-        fail("source project changed while being read")
-    code = to_cpp(program).encode("utf-8")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    created = []
+    staging_parent = output.parent
+    while not staging_parent.is_dir():
+        staging_parent = staging_parent.parent
     # Stage both payloads before creating any destination. Exclusive opens also
     # protect files created by another process between the check and the write.
     with tempfile.TemporaryDirectory(
-        prefix=".m200-decompile-", dir=str(output.parent)
+        prefix=".m200-decompile-", dir=str(staging_parent)
     ) as d:
         stage = Path(d)
+        # Parse the same bytes that will be written to the SMBP sidecar.
+        snapshot = stage / ("original.smbp" if sidecar else "original.json")
+        snapshot.write_bytes(original)
+        code = to_cpp(read_program(snapshot)).encode("utf-8")
         (stage / "program.cpp").write_bytes(code)
-        if sidecar:
-            (stage / "original.smbp").write_bytes(original)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        created = []
         try:
             for destination, data in [
                 (output, (stage / "program.cpp").read_bytes())
             ] + (
-                [(sidecar, (stage / "original.smbp").read_bytes())] if sidecar else []
+                [(sidecar, snapshot.read_bytes())] if sidecar else []
             ):
                 with destination.open("xb") as f:
                     created.append(destination)
@@ -322,6 +404,12 @@ def main(argv=None):
     c.add_argument("source")
     c.add_argument("-o", "--output", required=True)
     c.add_argument("--template")
+    strict_help = "Require complete PLC source analysis with no diagnostics"
+    c.add_argument("--strict", action="store_true", help=strict_help)
+    v = sub.add_parser("validate", help="Validate source and profile without saving build artifacts")
+    v.add_argument("source")
+    v.add_argument("--template", help="Also validate an SMBP against this controller profile")
+    v.add_argument("--strict", action="store_true", help=strict_help)
     d = sub.add_parser("decompile")
     d.add_argument("project")
     d.add_argument("-o", "--output", required=True)
@@ -330,10 +418,32 @@ def main(argv=None):
     s.add_argument("--trace", required=True)
     i = sub.add_parser("inspect")
     i.add_argument("program")
+    proof = sub.add_parser("replay-proof", help="Reproduce a compiler proof counterexample in the local VM")
+    proof.add_argument("report")
+    proof.add_argument("--family", help="Proof family key or slash-separated path from the report metadata")
+    proof.add_argument("--index", type=int, default=1, help="One-based counterexample index")
     k = sub.add_parser("check")
     k.add_argument("source")
     k.add_argument("--trace", required=True)
-    k.add_argument("--template")
+    k.add_argument("--template", help="Export and check a temporary SMBP")
+    k.add_argument("--reference", help="Independent SMBP used as the local reference")
+    k.add_argument("--expect", help="JSON file with expected outputs and public words at each scan")
+    k.add_argument("--modbus-script", help="Replay scripted Modbus replies in the local execution paths")
+    k.add_argument("--save-counterexample", metavar="DIR",
+                   help="Save a self-contained replay on the first scan failure")
+    k.add_argument("--replay-source-root", metavar="DIR",
+                   help="Root of project headers archived by --save-counterexample (defaults to the source directory)")
+    k.add_argument("--watch-word", action="append", type=int, default=[],
+                   metavar="ADDRESS", help="Compare a signed public %%MW word (repeatable)")
+    k.add_argument("--compare-unoptimized", action="store_true",
+                   help="Also check without optional frontend storage optimizations")
+    k.add_argument("--compare-unshared", action="store_true",
+                   help="Also check with separate storage for each frontend temporary")
+    for command in (c, v, k):
+        command.add_argument(
+            "--optimize-smbp", choices=SMBP_OPTIMIZATIONS,
+            help="Select a proof-checked native optimization preference (requires an SMBP template)",
+        )
     caps = sub.add_parser(
         "capabilities",
         help="Source-backed inventory; implementation is a separate subset",
@@ -345,6 +455,9 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
     try:
+        smbp_optimization = getattr(args, "optimize_smbp", None)
+        if smbp_optimization is not None and not (args.template or getattr(args, "reference", None)):
+            fail("--optimize-smbp requires an SMBP template")
         if args.command == "capabilities":
             data = (
                 lookup(args.id)
@@ -485,26 +598,61 @@ def main(argv=None):
                 "official editor/PLC validation is pending; certification is unavailable"
             )
         if args.command == "compile":
-            template = read_template(args.template) if args.template else None
-            p = compile_source(
-                args.source, tm3dq16t=bool(template and template.tm3dq16t)
-            )
-            validate(p)
-            result = build_artifacts(p, args.output, template)
-            print(json.dumps(result, indent=2))
+            program, template = _compile_candidate(args.source, args.template)
+            result = build_artifacts(program, args.output, template, strict=args.strict,
+                                     smbp_optimization=smbp_optimization)
+            try:
+                print(json.dumps(result, indent=2), flush=True)
+            except BrokenPipeError:
+                # Discard buffered JSON during interpreter shutdown. The build
+                # is already active, even if its streaming report was lost.
+                sink = os.open(os.devnull, os.O_WRONLY)
+                try:
+                    os.dup2(sink, sys.stdout.fileno())
+                finally:
+                    os.close(sink)
+                fail(f"Build is active at {args.output}. The output pipe closed before the report could be written")
+            if sys.stderr is not None and result.get("retained_output_entries"):
+                try:
+                    error_fd = sys.stderr.fileno()
+                except (AttributeError, OSError, ValueError):
+                    error_fd = None
+                for entry in result["retained_output_entries"]:
+                    message = f"M200-W: Entry retained after an interrupted publication at {entry}\n"
+                    try:
+                        if error_fd is None:
+                            sys.stderr.write(message)
+                            sys.stderr.flush()
+                        else:
+                            # Avoid leaving buffered text to flush after a broken pipe.
+                            os.write(error_fd, message.encode(sys.stderr.encoding or "utf-8", "backslashreplace"))
+                    except (OSError, ValueError):
+                        # The same recovery path is available in the report.
+                        break
             return 0
+        if args.command == "validate":
+            result = _validate_source(args.source, args.template, args.strict, smbp_optimization)
+            print(json.dumps(result, indent=2))
+            return int(result["status"] != "validation_passed")
         if args.command == "decompile":
             decompile_file(args.project, args.output)
             print(
                 "C++ reconstructed from actual IL; official validation pending."
             )
             return 0
+        if args.command == "replay-proof":
+            from .proof_replay import replay_proof
+
+            report_data = loads(Path(args.report).read_text())
+            result = replay_proof(report_data, family=args.family, index=args.index)
+            print(json.dumps(result, indent=2))
+            return int(result["status"] != "counterexample_reproduced")
         if args.command == "inspect":
             print(json.dumps(report(read_program(args.program)), indent=2))
             return 0
         frames = validate_frames(loads(Path(args.trace).read_text()))
         if args.command == "simulate":
-            machine = Machine(read_program(args.program))
+            machine = Machine(read_program(args.program), warm_start_model=bool(first_retained_power_return_scan(frames)))
             print(
                 json.dumps(
                     [
@@ -514,33 +662,21 @@ def main(argv=None):
                 )
             )
             return 0
-        p = compile_source(
-            args.source, tm3dq16t=bool(args.template and template_tm3dq16t(args.template))
-        )
-        machine = Machine(p)
-        emitted = [
-            machine.step(f.get("inputs", {}), f.get("dt_ms", 10), f.get("timer_event")) for f in frames
-        ]
-        original = run_native(args.source, frames, tm3dq16t=p.tm3dq16t)
-        with tempfile.TemporaryDirectory(prefix="m200-audit-") as d:
-            reverse = Path(d) / "audit.cpp"
-            reverse.write_text(to_cpp(p))
-            reconstructed = run_native(reverse, frames, tm3dq16t=p.tm3dq16t)
-        if original != emitted or reconstructed != emitted:
-            fail("differential execution mismatch")
-        print(
-            json.dumps(
-                {
-                    "status": "local_differential_checks_passed",
-                    "frames": len(frames),
-                    "original_cpp_vs_il": True,
-                    "reverse_cpp_vs_il": True,
-                    "official_editor": "pending",
-                    "physical_plc": "pending",
-                },
-                indent=2,
-            )
-        )
+        options = {
+            "template": args.template, "reference": args.reference, "expect": args.expect,
+            "watch_words": args.watch_word, "compare_unoptimized": args.compare_unoptimized,
+            "compare_unshared": args.compare_unshared,
+            "modbus_script": args.modbus_script,
+            "smbp_optimization": smbp_optimization,
+        }
+        if args.save_counterexample is None:
+            if args.replay_source_root is not None:
+                fail("--replay-source-root requires --save-counterexample")
+            result = check_source(args.source, frames, **options)
+        else:
+            result = check_recording_failure(args.source, frames, args.save_counterexample,
+                                             source_root=args.replay_source_root, **options)
+        print(json.dumps(result, indent=2))
         return 0
     except (CompileError, OSError, ValueError, KeyError) as exc:
         print(

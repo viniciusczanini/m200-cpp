@@ -24,9 +24,10 @@
     },
     {
       "key": "G01_lifecycle",
-      "status": "pending",
-      "entrypoint": null,
-      "delivery": "output/parallel-implementation-2026-11-06/lanes/G01/DELIVERY.md; exact cold/warm/STOP edge oracle required."
+      "status": "prepared",
+      "engines": ["vm", "sdk"],
+      "entrypoint": "parallel_semantics.host_adapters:retained_warm_start",
+      "delivery": "Explicit local retained-image host event and read-only first complete scan %S1 oracle. Physical warm edge history remains unverified."
     },
     {
       "key": "G07_lifecycle",

@@ -1,0 +1,69 @@
+[
+  {
+    "label": "idle-before-read",
+    "mask": 0, "words": {"100": 0, "103": 0, "122": 0}, "status": {"%S18": false},
+    "modbus_starts": [], "modbus_events": [], "modbus_discards": []
+  },
+  {
+    "label": "start-read-and-advance-to-98ms",
+    "mask": 1, "words": {"100": 0, "103": 0, "122": 0}, "status": {"%S18": false},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [], "modbus_discards": []
+  },
+  {
+    "label": "failed-scan-keeps-packed-write-before-fault",
+    "mask": 2147549193, "words": {"100": 0, "103": 0}, "status": {"%S18": true},
+    "fault": "indeterminate integer result observed before recovery: integer division by zero",
+    "indeterminate_words": {"122": 65535},
+    "modbus_starts": [], "modbus_events": [], "modbus_discards": []
+  },
+  {
+    "label": "zero-time-resumption-stays-before-deadline",
+    "mask": 9, "words": {"100": 0, "103": 0}, "status": {"%S18": true},
+    "indeterminate_words": {"122": 65535},
+    "modbus_starts": [], "modbus_events": [], "modbus_discards": []
+  },
+  {
+    "label": "completed-scan-still-at-98ms-before-advance",
+    "mask": 9, "words": {"100": 0, "103": 0}, "status": {"%S18": true},
+    "indeterminate_words": {"122": 65535},
+    "modbus_starts": [], "modbus_events": [], "modbus_discards": []
+  },
+  {
+    "label": "reply-at-99ms-cannot-bypass-retained-inhibit",
+    "mask": 10, "words": {"100": -24571, "103": 0}, "status": {"%S18": true},
+    "indeterminate_words": {"122": 65535},
+    "modbus_starts": [], "modbus_events": [{"transaction": 1, "action": "reply delivered", "reply": 1}], "modbus_discards": []
+  },
+  {
+    "label": "held-ack-cannot-clear-upon-start-release",
+    "mask": 8, "words": {"100": -24571, "103": 0}, "status": {"%S18": true},
+    "indeterminate_words": {"122": 65535},
+    "modbus_starts": [], "modbus_events": [], "modbus_discards": []
+  },
+  {
+    "label": "release-ack-with-inhibit-set",
+    "mask": 8, "words": {"100": -24571, "103": 0}, "status": {"%S18": true},
+    "indeterminate_words": {"122": 65535},
+    "modbus_starts": [], "modbus_events": [], "modbus_discards": []
+  },
+  {
+    "label": "new-idle-ack-repairs-word-and-clears-inhibit",
+    "mask": 0, "words": {"100": -24571, "103": 0, "122": 7}, "status": {"%S18": false},
+    "modbus_starts": [], "modbus_events": [], "modbus_discards": []
+  },
+  {
+    "label": "fresh-read-starts-after-ack",
+    "mask": 1, "words": {"100": -24571, "103": 0, "122": 7}, "status": {"%S18": false},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [], "modbus_discards": []
+  },
+  {
+    "label": "fresh-reply-publishes-after-repair",
+    "mask": 3221356610, "words": {"100": -16382, "103": 0, "122": 7}, "status": {"%S18": false},
+    "modbus_starts": [], "modbus_events": [{"transaction": 2, "action": "reply delivered", "reply": 1}], "modbus_discards": []
+  },
+  {
+    "label": "release-keeps-confirmed-expansion",
+    "mask": 3221356608, "words": {"100": -16382, "103": 0, "122": 7}, "status": {"%S18": false},
+    "modbus_starts": [], "modbus_events": [], "modbus_discards": []
+  }
+]

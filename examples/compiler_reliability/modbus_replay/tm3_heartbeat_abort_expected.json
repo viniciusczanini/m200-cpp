@@ -1,0 +1,122 @@
+[
+  {
+    "label": "idle-before-heartbeat",
+    "mask": 0, "words": {"100": 0, "101": 0, "102": 0, "110": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "first-heartbeat-start",
+    "mask": 256, "words": {"100": 0, "101": 0, "102": 0, "110": 0},
+    "modbus_starts": [{"link": "ETH1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "first-heartbeat-arms-lease",
+    "mask": 2, "words": {"100": 1, "101": 0, "102": 0, "110": 0},
+    "modbus_starts": [], "modbus_events": [{"transaction": 1, "action": "reply delivered", "reply": 1}],
+    "modbus_discards": []
+  },
+  {
+    "label": "initial-serial-start",
+    "mask": 64, "words": {"100": 1, "101": 0, "102": 0, "110": 0},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "confirmed-serial-image",
+    "mask": 2147549321, "words": {"100": 1, "101": 0, "102": 0, "110": -32767},
+    "modbus_starts": [], "modbus_events": [{"transaction": 2, "action": "reply delivered", "reply": 1}],
+    "modbus_discards": []
+  },
+  {
+    "label": "release-keeps-image",
+    "mask": 2147549313, "words": {"100": 1, "101": 0, "102": 0, "110": -32767},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "pending-serial-start",
+    "mask": 2147549377, "words": {"100": 1, "101": 0, "102": 1, "110": -32767},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "second-heartbeat-start",
+    "mask": 2147549633, "words": {"100": 1, "101": 0, "102": 2, "110": -32767},
+    "modbus_starts": [{"link": "ETH1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "both-links-pending-at-39ms",
+    "mask": 2147549633, "words": {"100": 1, "101": 0, "102": 3, "110": -32767},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "watchdog-abort-at-40ms-with-both-replies-ready",
+    "mask": 54, "words": {"100": 2, "101": 2, "102": 4, "110": -32767},
+    "modbus_starts": [], "modbus_events": [{"transaction": 4, "action": "reply delivered", "reply": 1}, {"transaction": 3, "action": "cancel"}],
+    "modbus_discards": [{"transaction": 3, "reply": 1, "reason": "canceled-ready"}]
+  },
+  {
+    "label": "held-commands-do-not-restart-after-abort",
+    "mask": 38, "words": {"100": 2, "101": 2, "102": 0, "110": -32767},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "held-ack-through-release",
+    "mask": 32, "words": {"100": 2, "101": 0, "102": 0, "110": -32767},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "release-ack",
+    "mask": 32, "words": {"100": 2, "101": 0, "102": 0, "110": -32767},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "fresh-idle-ack",
+    "mask": 0, "words": {"100": 2, "101": 0, "102": 0, "110": -32767},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "new-heartbeat-start",
+    "mask": 256, "words": {"100": 2, "101": 0, "102": 0, "110": -32767},
+    "modbus_starts": [{"link": "ETH1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "new-serial-start",
+    "mask": 320, "words": {"100": 2, "101": 0, "102": 0, "110": -32767},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "retired-serial-reply-while-both-busy",
+    "mask": 320, "words": {"100": 2, "101": 0, "102": 0, "110": -32767},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": [{"transaction": 3, "reply": 2, "reason": "retired"}]
+  },
+  {
+    "label": "new-heartbeat-arms-before-new-payload",
+    "mask": 66, "words": {"100": 4, "101": 0, "102": 0, "110": -32767},
+    "modbus_starts": [], "modbus_events": [{"transaction": 5, "action": "reply delivered", "reply": 1}],
+    "modbus_discards": []
+  },
+  {
+    "label": "new-payload-restores-expansion",
+    "mask": 3221356682, "words": {"100": 4, "101": 0, "102": 0, "110": -16382},
+    "modbus_starts": [], "modbus_events": [{"transaction": 6, "action": "reply delivered", "reply": 1}],
+    "modbus_discards": []
+  },
+  {
+    "label": "released-commands-retain-confirmed-image",
+    "mask": 3221356672, "words": {"100": 4, "101": 0, "102": 0, "110": -16382},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  }
+]

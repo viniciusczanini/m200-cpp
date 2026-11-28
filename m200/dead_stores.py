@@ -1,7 +1,9 @@
 """Discard dead pure stores to compiler-private scalar bits, never PLC effects."""
 
 from .copy_fusion import PURE_BIT
+from .edges import sampled_memory
 from .model import fail
+from .series_proof import accept_rewrite, prove_series
 
 READ_OPS = frozenset(("LD", "LDN", "AND", "ANDN", "OR", "ORN", "XOR", "XORN"))
 
@@ -15,6 +17,13 @@ def eliminate(program, registers, members, groups, reference, live_out):
     ):
         fail("invalid source map metadata")
     removed = []
+    checks = {}
+    sampled = sampled_memory(program.rungs)
+    known = {
+        ref for ref, reg in registers.items()
+        if reg.kind == "bool" and reg.width == 1 and ref not in groups
+        and members.get(ref) == (ref, 0)
+    }
     for index, rung in enumerate(program.rungs):
         if len(rung) < 2 or rung[0].startswith("%L"):
             continue
@@ -32,13 +41,26 @@ def eliminate(program, registers, members, groups, reference, live_out):
             or target in groups
             or members.get(target) != (target, 0)
             or target in live_out[index]
+            or target in sampled
         ):
             continue
         if all(
             op in READ_OPS and (arg in ("0", "1") or PURE_BIT.fullmatch(arg))
             for op, arg in parts[:-1]
         ):
-            removed.append(index)
+            scope = {
+                "private_bits": [target],
+                "dead_bits": [target],
+                "known_bits": sorted(known.intersection(
+                    ref for _, operand in parts for ref in reference.findall(operand)
+                )),
+            }
+            original = [rung]
+            proof = prove_series(original, [], **scope)
+            if accept_rewrite(checks, proof, original, [], **scope):
+                removed.append(index)
+    if checks:
+        program.metadata["dead_private_store_translation_validation"] = checks
     if not removed:
         return 0
     dropped = set(removed)
@@ -69,6 +91,6 @@ def eliminate(program, registers, members, groups, reference, live_out):
         "eliminated_rungs": len(removed),
         "instructions_before": before,
         "instructions_after": sum(map(len, program.rungs)),
-        "method": "CFG dead-after proof; pure direct bit reads; private complete scalar writes only; single batch",
+        "method": "CFG dead-after and local translation validation; private complete scalar writes only",
     }
     return len(removed)

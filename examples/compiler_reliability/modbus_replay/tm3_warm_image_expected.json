@@ -1,0 +1,19 @@
+[
+  {"label": "initial", "mask": 0, "words": {"100": 0, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "first-qualification", "mask": 0, "words": {"100": 0, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "first-request", "mask": 32768, "words": {"100": 0, "102": 2}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []},
+  {"label": "first-reply-sets-expansion-and-mirror", "mask": 2147549185, "words": {"100": -32767, "102": 2}, "modbus_starts": [], "modbus_events": [{"transaction": 1, "action": "reply delivered", "reply": 1}]},
+  {"label": "release", "mask": 2147549185, "words": {"100": -32767, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "second-qualification", "mask": 2147549185, "words": {"100": -32767, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "pending-request-keeps-old-image", "mask": 2147581953, "words": {"100": -32767, "102": 2}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []},
+  {"label": "power-loss-at-deadline-holds-image", "mask": 2147581953, "words": {"100": -32767, "102": 2}, "modbus_starts": [], "modbus_events": [{"transaction": 2, "action": "cancel"}]},
+  {"label": "retained-return-clears-before-mirror-read", "mask": 2, "words": {"100": -32767, "102": 2}, "modbus_starts": [], "modbus_events": []},
+  {"label": "duplicate-after-return-cannot-republish", "mask": 0, "words": {"100": -32767, "102": 2}, "modbus_starts": [], "modbus_events": []},
+  {"label": "release-after-return", "mask": 0, "words": {"100": -32767, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "fresh-qualification", "mask": 0, "words": {"100": -32767, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "third-request", "mask": 32768, "words": {"100": -32767, "102": 2}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []},
+  {"label": "fresh-reply-republishes-expansion", "mask": 1073872896, "words": {"100": 16386, "102": 2}, "modbus_starts": [], "modbus_events": [{"transaction": 3, "action": "reply delivered", "reply": 1}]},
+  {"label": "stop-holds-new-expansion-image", "mask": 1073872896, "words": {"100": 16386, "102": 2}, "modbus_starts": [], "modbus_events": []},
+  {"label": "run-packed-reset-clears-without-warm-flag", "mask": 0, "words": {"100": 16386, "102": 2}, "modbus_starts": [], "modbus_events": []},
+  {"label": "held-input-after-run-cannot-republish", "mask": 0, "words": {"100": 16386, "102": 2}, "modbus_starts": [], "modbus_events": []}
+]

@@ -1,10 +1,15 @@
 #pragma once
+#if defined(PLC_NATIVE) && defined(__cpp_exceptions)
+#include <exception>
+#endif
 
 // This API is type-checked by Clang; only the documented subset is translated.
 namespace plc {
 using i16 = short;
 using i32 = int;
 using f32 = float;
+// A global declaration gives the source explicit ownership of the output image.
+struct NativeOutputImage {};
 #ifdef PLC_NATIVE
 class TimerState;
 namespace detail {
@@ -28,6 +33,17 @@ inline void rtc_begin_scan();
 inline bool rtc_system(int);
 inline bool timer_running=true, timer_powered=true;
 inline bool stop_resume_pending=false;
+// The host arms %S1 after confirming a backed return on its retained image.
+inline bool warm_start_modeled = false;
+inline bool warm_start_pending = false;
+inline void enable_warm_start_model() { warm_start_modeled = true; }
+// Call after a successful master scan. A stopped interval is not a scan.
+inline void complete_scan() {
+    if (timer_running) {
+        first_scan = false;
+        warm_start_pending = false;
+    }
+}
 inline void begin_scan(){
     rtc_begin_scan();
     const bool resuming = stop_resume_pending && timer_running;
@@ -50,6 +66,7 @@ enum class TimerEvent { stop, run, power_off, warm_restart, cold_restart };
 inline TimerState* timer_states[255] = {};
 inline void timer_event(TimerEvent);
 inline void timer_advance_time(unsigned long long);
+inline void reset_communications(bool restore_defaults);
 inline bool master_cycle_started=false;
 inline void begin_master_cycle(){
     // Explicit boundaries close the prior MAST interval. begin_scan and the
@@ -81,6 +98,7 @@ inline void write_m(int n,bool v) { detail::memory[n] = v; }
 struct BitMemory { explicit BitMemory(int count){if(count<1||count>1024)__builtin_trap();detail::bit_memory_limit=count;} };
 inline bool system(int n) {
     if(n==50||n==51||n==52||n==59)return detail::rtc_system(n);
+    if (n == 1 && detail::warm_start_modeled) return detail::warm_start_pending;
     if(n==13) return detail::first_scan;
     if(n==20) return detail::index_error;
     if(n==17) return detail::shift_carry;
@@ -204,10 +222,27 @@ inline void timer_event(TimerEvent event){
         else if(event==TimerEvent::cold_restart)timer->cold_restart();
     }
     if (event != TimerEvent::run) stop_resume_pending = event == TimerEvent::stop;
-    if(event==TimerEvent::stop)timer_running=false;
-    else if(event==TimerEvent::run)timer_running=true;
-    else if(event==TimerEvent::power_off)timer_running=timer_powered=false;
-    else timer_running=timer_powered=true;
+    if (event == TimerEvent::power_off || event == TimerEvent::cold_restart) {
+        warm_start_pending = false;
+    }
+    if (event == TimerEvent::stop || event == TimerEvent::power_off) {
+        timer_running = false;
+        if (event == TimerEvent::power_off) timer_powered = false;
+        reset_communications(false);
+    } else if (event == TimerEvent::cold_restart) {
+        // No callback runs with the scheduler enabled during reset. If a
+        // cancel throws, an explicit RUN is required to admit scans again.
+        timer_running = false;
+        timer_powered = true;
+        reset_communications(true);
+        timer_running = true;
+    } else if (event == TimerEvent::run) timer_running = true;
+    else timer_running = timer_powered = true;
+}
+inline void retained_power_return() {
+    if (!warm_start_modeled || timer_powered) __builtin_trap();
+    timer_event(TimerEvent::warm_restart);
+    warm_start_pending = true;
 }
 }
 class Clock {
@@ -215,6 +250,7 @@ class Clock {
     bool value=false;
 public:
     explicit Clock(unsigned half_period_ms):turn_on(half_period_ms),turn_off(half_period_ms){}
+    void reset_run_phase(){value=false;}
     bool update(bool enabled) {
         bool on=turn_on.update(enabled&&!value);
         bool off=turn_off.update(enabled&&value);
@@ -592,13 +628,18 @@ inline CommunicationResult (*communication_hook)(const CommunicationConfig&,int,
 }
 #include "plc_modbus_async.hpp"
 class Communication {
+    friend void detail::reset_communications(bool);
+    inline static Communication* first_instance = nullptr;
+    Communication* next_instance = nullptr;
     detail::CommunicationConfig config;
+    const detail::CommunicationConfig configured_defaults;
     int index;
     int native_link;
     detail::CommunicationConfig active_config{};
     detail::ModbusExecution async_state{};
     decltype(detail::communication_hook) legacy_hook=nullptr;
     bool legacy_active=false;
+    bool legacy_requires_edge=false;
     detail::CommunicationResult state;
     bool initialized=false,old_execute=false,old_abort=false;
     bool property_allowed(CommProperty field) const {
@@ -608,15 +649,41 @@ class Communication {
         return config.kind==2?f>=7:f<=6;
     }
     bool parameters_valid() const {return detail::modbus_parameters_valid(config);}
+    bool reset_for_lifecycle(bool restore_defaults) {
+        const bool had_uncancelable_legacy_call = legacy_active;
+        state = {};
+        initialized = old_execute = old_abort = false;
+        legacy_active = false;
+        legacy_hook = nullptr;
+        legacy_requires_edge = true;
+        detail::modbus_release(async_state, this, false);
+        if (restore_defaults) {
+            config = configured_defaults;
+            native_link = config.link == static_cast<int>(Link::Serial1) ? 1 : 3;
+        }
+        return had_uncancelable_legacy_call;
+    }
 public:
     Communication(int kind,Link link,int id,int timeout,Object obj,int first,int qty,int data,int read_first=0,int read_qty=1,int in_data=0,int native_index=-1)
-      :config{kind,(int)link,id,timeout,(int)obj,first,qty,data,read_first,read_qty,in_data},index(native_index<0?detail::communication_counts[kind]++:native_index),native_link(link==Link::Serial1?1:3){if(index<0||index>=32)__builtin_trap();}
+      :config{kind,(int)link,id,timeout,(int)obj,first,qty,data,read_first,read_qty,in_data},
+       configured_defaults(config), index(native_index<0?detail::communication_counts[kind]++:native_index),
+       native_link(link==Link::Serial1?1:3) {
+        if(index<0||index>=32)__builtin_trap();
+        next_instance = first_instance;
+        first_instance = this;
+    }
     Communication(const Communication&)=delete;
     Communication& operator=(const Communication&)=delete;
     Communication(Communication&&)=delete;
     Communication& operator=(Communication&&)=delete;
-    ~Communication(){detail::modbus_release(async_state,this,true);}
+    ~Communication() {
+        Communication** entry = &first_instance;
+        while (*entry != this) entry = &(*entry)->next_instance;
+        *entry = next_instance;
+        detail::modbus_release(async_state, this, true);
+    }
     bool update(bool execute,bool abort) {
+        if (!detail::timer_running) return state.done;
         bool edge=initialized && execute && !old_execute;
         bool cancel=initialized && abort && !old_abort;
         detail::modbus_clock(detail::now_ms);
@@ -626,6 +693,8 @@ public:
                 cancel,detail::now_ms,detail::words);
         } else if(!state.busy&&edge&&!cancel&&!parameters_valid()) {
             state={};state.error=true;state.comm_error=6;
+        } else if (legacy_requires_edge && (!edge || cancel)) {
+            state = {};
         } else {
             // Deprecated status-provider compatibility. Capture both function
             // and config until it leaves Busy, even if globals are rebound.
@@ -634,6 +703,7 @@ public:
                 active_config=config;
                 legacy_hook=detail::communication_hook;
             }
+            legacy_requires_edge = false;
             state=legacy_hook(active_config,index,execute,abort,detail::now_ms,detail::words);
             legacy_active=state.busy;
             if(!legacy_active)legacy_hook=nullptr;
@@ -680,6 +750,47 @@ public:
     i16 comm_error() const{return state.comm_error;}
     i32 oper_error() const{return state.oper_error;}
 };
+namespace detail {
+inline void reset_communications(bool restore_defaults) {
+    struct Cancellation {
+        ModbusTransport transport;
+        ModbusToken token;
+    };
+    constexpr auto link_count = sizeof(modbus_link_owners) / sizeof(modbus_link_owners[0]);
+    Cancellation pending[link_count]{};
+    unsigned count = 0;
+    bool unsupported = false;
+    for (auto instance = Communication::first_instance; instance; instance = instance->next_instance) {
+        const auto& active = instance->async_state;
+        if (active.active) {
+            if (count == link_count) __builtin_trap();
+            pending[count++] = {active.transport, active.token};
+        }
+        if (instance->reset_for_lifecycle(restore_defaults)) unsupported = true;
+    }
+    // No host callback can observe a still-active exchange after reset.
+#ifdef __cpp_exceptions
+    std::exception_ptr failure;
+#endif
+    for (unsigned index = 0; index < count; ++index) {
+        const auto& cancel = pending[index];
+#ifdef __cpp_exceptions
+        try {
+            cancel.transport.cancel(cancel.transport.context, cancel.token);
+        } catch (...) {
+            if (!failure) failure = std::current_exception();
+        }
+#else
+        cancel.transport.cancel(cancel.transport.context, cancel.token);
+#endif
+    }
+    // The old synchronous status hook has no way to cancel a Busy request.
+    if (unsupported) __builtin_trap();
+#ifdef __cpp_exceptions
+    if (failure) std::rethrow_exception(failure);
+#endif
+}
+}
 struct ReadVar:Communication { ReadVar(Link l,int id,int t,Object o,int f,int q,int d):Communication(0,l,id,t,o,f,q,d){} ReadVar(int n,Link l,int id,int t,Object o,int f,int q,int d):Communication(0,l,id,t,o,f,q,d,0,1,0,n){} };
 struct WriteVar:Communication { WriteVar(Link l,int id,int t,Object o,int f,int q,int d):Communication(1,l,id,t,o,f,q,d){} WriteVar(int n,Link l,int id,int t,Object o,int f,int q,int d):Communication(1,l,id,t,o,f,q,d,0,1,0,n){} };
 struct WriteReadVar:Communication { WriteReadVar(Link l,int id,int t,int f,int q,int d,int rf,int rq,int rd):Communication(2,l,id,t,Object::HoldingWords,f,q,d,rf,rq,rd){} WriteReadVar(int n,Link l,int id,int t,int f,int q,int d,int rf,int rq,int rd):Communication(2,l,id,t,Object::HoldingWords,f,q,d,rf,rq,rd,n){} };

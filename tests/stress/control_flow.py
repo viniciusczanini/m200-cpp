@@ -2,6 +2,7 @@
 """Seeded loop composition checks against closed-form independent expectations."""
 
 # ruff: noqa: E402
+import argparse
 import hashlib
 import json
 import random
@@ -21,7 +22,7 @@ from m200.reverse import to_cpp
 SEED = 20020261108
 
 
-def main():
+def main(report_path=None):
     rng = random.Random(SEED)
     results = []
     with tempfile.TemporaryDirectory(prefix="m200-flow-stress-") as directory:
@@ -112,13 +113,16 @@ def main():
         official_editor="pending",
         physical_plc="pending",
     )
-    (ROOT / "docs/validation/CONTROL-FLOW-STRESS-RESULTS.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n"
-    )
+    if report_path is not None:
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     print(
         "PASS: 12 loop compositions / 3072 scans / original and reverse C++, IL and synthetic XML"
     )
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--report", type=Path, help="Write evidence to this path")
+    args = parser.parse_args()
+    main(args.report)

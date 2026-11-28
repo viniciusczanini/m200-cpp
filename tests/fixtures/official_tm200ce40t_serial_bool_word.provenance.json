@@ -1,0 +1,10 @@
+{
+  "sha256": "d9bf31ce2f73439f9df0bcda4e4d4e9d939fd4c20b7412b6d13470159e826884",
+  "cpu": "TM200CE40T",
+  "native_editor": "EcoStruxure Machine Expert Basic 1.4 build 484",
+  "acquisition": "IL-only selector converted to Ladder and saved by the native editor.",
+  "rung_index": 1,
+  "rung": ["LD %I0.0", "OPER [ %MW21 := 1 ]", "N", "[ %MW21 := 0 ]"],
+  "graph": {"inline_operation": [0, 1], "not": [0, 3], "terminal_operation": [0, 9]},
+  "simulated_input_and_output_masks": [[0, 1], [1, 2], [0, 1]]
+}

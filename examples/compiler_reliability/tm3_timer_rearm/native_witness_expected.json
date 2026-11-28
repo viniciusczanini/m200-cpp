@@ -1,0 +1,19 @@
+[
+  {"label": "neutral", "mask": 0, "words": {"70": 0, "80": 0, "81": 0}},
+  {"label": "hold-deadline-fault-selector", "mask": 0, "words": {"70": 0, "80": 0, "81": 0}},
+  {"label": "start-fault-selected-cycle", "mask": 0, "words": {"70": 0, "80": 1, "81": 0}},
+  {"label": "fault-selected-cycle-at-999-ms", "mask": 0, "words": {"70": 9, "80": 1, "81": 0}},
+  {"label": "fault-and-ready-at-1000-ms", "mask": 36865, "words": {"70": 10, "80": 0, "81": 1}},
+  {"label": "tie-latched-after-ready-clears", "mask": 4097, "words": {"70": 0, "80": 0, "81": 1}},
+  {"label": "ack-with-start-held", "mask": 4097, "words": {"70": 0, "80": 0, "81": 1}},
+  {"label": "start-release-with-ack-held", "mask": 4097, "words": {"70": 0, "80": 0, "81": 1}},
+  {"label": "release-ack", "mask": 4097, "words": {"70": 0, "80": 0, "81": 1}},
+  {"label": "remove-deadline-fault-selection", "mask": 4097, "words": {"70": 0, "80": 0, "81": 1}},
+  {"label": "fresh-ack-clears-fault", "mask": 4096, "words": {"70": 0, "80": 0, "81": 0}},
+  {"label": "release-fresh-ack", "mask": 4096, "words": {"70": 0, "80": 0, "81": 0}},
+  {"label": "start-unblocked-cycle", "mask": 4096, "words": {"70": 0, "80": 1, "81": 0}},
+  {"label": "unblocked-cycle-at-999-ms", "mask": 4096, "words": {"70": 9, "80": 1, "81": 0}},
+  {"label": "packed-bank-pulse-at-1000-ms", "mask": 2147610624, "words": {"70": 10, "80": 0, "81": 0}},
+  {"label": "endpoint-witnesses-remain-after-pulse", "mask": 28672, "words": {"70": 0, "80": 0, "81": 0}},
+  {"label": "held-start-does-not-rearm", "mask": 28672, "words": {"70": 0, "80": 0, "81": 0}}
+]

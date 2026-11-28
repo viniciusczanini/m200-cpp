@@ -238,9 +238,14 @@ class ModbusFullPinNativeProfileTests(unittest.TestCase):
                 ]
                 before = copy.deepcopy(program.as_dict())
                 destination = self.work / (suffix + ".smbp")
-                write_project(program, template, destination)
+                native_map = {}
+                write_project(program, template, destination, source_mapping=native_map)
                 root = ET.parse(destination)
                 self.assertEqual(len(root.findall(".//RungEntity")), 1)
+                self.assertEqual(native_map["master"]["rungs"], [{
+                    "rung": 0, "name": root.findtext(".//RungEntity/Name"), "label": "",
+                    "origins": program.metadata["rung_origins"],
+                }])
                 self.assertEqual(
                     [
                         " ".join((n.text or "").split())
@@ -652,7 +657,10 @@ class ModbusFullPinNativeProfileTests(unittest.TestCase):
     def test_normalization_keeps_before_after_and_expanded_source_origins(self):
         program = load_project(self.fixture("read"))
         program.rungs.insert(0, ["LD %M4", "ST %M5"])
-        program.rungs.extend([["LD %M6", "ST %M7"], ["LD %M0", "OR %M1", "ST %M2"]])
+        program.rungs.extend([
+            ["LD %M6", "ST %M7"],
+            ["LD %M0", "OR %M1", "ST %M2", "ST %M8"],
+        ])
         origins = (
             [{"file": "before.cpp", "line": 1}]
             + [{"file": "group.cpp", "line": n} for n in (10, 20, 30, 40, 50)]
@@ -673,7 +681,7 @@ class ModbusFullPinNativeProfileTests(unittest.TestCase):
     def test_normalization_without_source_origins_retains_generated_fallback(self):
         program = load_project(self.fixture("read"))
         program.metadata.pop("rung_origins")
-        program.rungs.append(["LD %M0", "OR %M1", "ST %M2"])
+        program.rungs.append(["LD %M0", "OR %M1", "ST %M2", "ST %M8"])
         normalized = normalize(program)
         origins = normalized.metadata["rung_origins"]
         self.assertEqual(

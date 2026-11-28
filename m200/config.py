@@ -90,6 +90,7 @@ CPU_SCALARS = set(
 CPU_ARRAYS = set(
     "DigitalInputs DigitalOutputs AnalogInputs AnalogInputsStatus AnalogOutputs AnalogOutputsStatus HighSpeedCounters PulseTrainOutputs InputAssemblys OutputAssemblys InputRegisters HoldingRegisters".split()
 )
+TM200CE40T_INPUT_COUNT = 24
 TECHNICAL = set(
     "PtoConfiguration ComConfiguration Compatibility FastCounterMax FourInputsEventTask GrafcetBitsMax InternalRamStart LabelsMax LfRegistersMax MemoryConstantWordsMax MemoryWordsMax NumRelays NumRelaysMax NumTransistors NumTransistorsMax PidAmountMax PlcNumberSysBits PlcNumberSysWords PlcStartAddrSysBits PlcType TimersMax AnalogInputPrecision AnalogOutputPrecision StepCountersMax CountersMax DrumsMax ExternalRamSize ExternalRamSizeWithDisplay ExternalRamStart InternalRamAppStart InternalRamSize InternalBitsMax InternalEepromSize ScheduleBlocksMax ShiftBitRegistersMax SubroutinesMax SupportDoubleWord SupportEvents SupportFloatingPoint NumberOf1MsTimerBase".split()
 )
@@ -545,6 +546,9 @@ def configuration(root, *, _check_unique=True):
         elif part.tag in plc_metadata:
             scalar(part)
     cpu = plc.find("Cpu")
+    expanded = has_tm3dq16t(root)
+    native_inputs = set()
+    native_outputs = set()
     fields(
         cpu,
         CPU_SCALARS | CPU_ARRAYS | {"TechnicalConfiguration", "EthernetConfiguration"},
@@ -553,9 +557,13 @@ def configuration(root, *, _check_unique=True):
         if part.tag in CPU_SCALARS:
             scalar(part)
         elif part.tag == "DigitalInputs":
-            check_io(part, "DiscretInput", "%I0.", 24)
+            native_inputs = check_io(
+                part, "DiscretInput", "%I0.", TM200CE40T_INPUT_COUNT, canonical_index=expanded,
+            )
         elif part.tag == "DigitalOutputs":
-            check_io(part, "DiscretOutput", "%Q0.", 16)
+            native_outputs = check_io(
+                part, "DiscretOutput", "%Q0.", OUTPUT_BANK_SIZE, canonical_index=expanded,
+            )
         elif part.tag == "HighSpeedCounters":
             inactive_hsc(part)
         elif part.tag == "PulseTrainOutputs":
@@ -576,6 +584,21 @@ def configuration(root, *, _check_unique=True):
                     scalar(capability)
         else:
             empty(part)
+    if expanded:
+        required_cpu = (
+            ("Index", "0"),
+            ("IsExpander", "false"),
+            ("HardwareId", "1970"),
+            ("TechnicalConfiguration/NumRelays", "0"),
+            ("TechnicalConfiguration/NumTransistors", str(OUTPUT_BANK_SIZE)),
+        )
+        for field, value in required_cpu:
+            if cpu.findtext(field) != value:
+                fail(f"TM3DQ16T requires TM200CE40T CPU {field.rsplit('/', 1)[-1]} {value}")
+        if native_outputs != set(range(OUTPUT_BANK_SIZE)):
+            fail("TM3DQ16T requires all 16 native outputs from %Q0.0 to %Q0.15")
+        if native_inputs != set(range(TM200CE40T_INPUT_COUNT)):
+            fail("TM3DQ16T requires all 24 native inputs from %I0.0 to %I0.23")
     sw = root.find("SoftwareConfiguration")
     if sw is None:
         fail("missing SoftwareConfiguration")
@@ -666,6 +689,21 @@ def configuration(root, *, _check_unique=True):
                 scalar(c)
             if part.findtext("RunStopAddress", ""):
                 fail("configured Run/Stop input is unsupported")
+            starting_mode = part.findtext("StartingMode")
+            if starting_mode is not None and starting_mode not in {
+                "StartAsPreviousState", "StartInStop", "StartInRun", "StartAutoRunForced"
+            }:
+                fail("invalid CpuBehavior StartingMode")
+            autosave = part.findtext("AutoSaveRamOnEeprom")
+            if autosave is not None and autosave not in {"true", "false"}:
+                fail("invalid CpuBehavior AutoSaveRamOnEeprom boolean")
+            watchdog = part.findtext("WatchdogPeriod")
+            # EcoStruxure Machine Expert - Basic Operating Guide, Application Behavior.
+            if watchdog is not None and (
+                not re.fullmatch(r"[1-9][0-9]{1,2}", watchdog)
+                or not 10 <= int(watchdog) <= 500
+            ):
+                fail("invalid CpuBehavior WatchdogPeriod; expected 10..500 ms")
         elif part.tag == "Pous":
             fields(part, {"ProgramOrganizationUnits"})
         elif part.tag == "TraceTimeBase":

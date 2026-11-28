@@ -1,0 +1,80 @@
+[
+  {
+    "label": "stage-serial-write-word",
+    "mask": 0, "words": {"100": 0, "101": 0, "110": 16387, "111": 0, "112": 0, "113": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "initial-read-start",
+    "mask": 4, "words": {"100": 0, "101": 0, "110": 16387, "111": 0, "112": 0, "113": 0},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "initial-read-publishes-expansion",
+    "mask": 2147549187, "words": {"100": -32767, "101": 0, "110": 16387, "111": 0, "112": 0, "113": 0},
+    "modbus_starts": [], "modbus_events": [{"transaction": 1, "action": "reply delivered", "reply": 1}],
+    "modbus_discards": []
+  },
+  {
+    "label": "release-keeps-initial-image",
+    "mask": 2147549187, "words": {"100": -32767, "101": 0, "110": 16387, "111": 0, "112": 0, "113": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "start-next-read",
+    "mask": 2147549191, "words": {"100": -32767, "101": 0, "110": 16387, "111": 0, "112": 0, "113": 0},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "write-at-99ms-finds-serial-line-busy",
+    "mask": 2147549255, "words": {"100": -32767, "101": 0, "110": 16387, "111": 255, "112": 11, "113": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "release-write-command-with-read-still-busy",
+    "mask": 2147549191, "words": {"100": -32767, "101": 0, "110": 16387, "111": 0, "112": 0, "113": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "read-timeout-allows-write-in-same-scan",
+    "mask": 24, "words": {"100": -32767, "101": 1, "110": 16387, "111": 0, "112": 0, "113": 0},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [{"transaction": 2, "action": "cancel"}],
+    "modbus_discards": [{"transaction": 2, "reply": 1, "reason": "canceled-ready"}]
+  },
+  {
+    "label": "released-read-clears-error-while-write-busy",
+    "mask": 16, "words": {"100": -32767, "101": 0, "110": 16387, "111": 0, "112": 0, "113": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "retired-read-reply-and-second-write-edge-cannot-complete-write",
+    "mask": 16, "words": {"100": -32767, "101": 0, "110": 16387, "111": 0, "112": 0, "113": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": [{"transaction": 2, "reply": 2, "reason": "retired"}]
+  },
+  {
+    "label": "valid-write-echo-publishes-new-expansion",
+    "mask": 1073938465, "words": {"100": -32767, "101": 0, "110": 16387, "111": 0, "112": 0, "113": 0},
+    "modbus_starts": [], "modbus_events": [{"transaction": 3, "action": "reply delivered", "reply": 1}],
+    "modbus_discards": []
+  },
+  {
+    "label": "held-done-keeps-confirmed-write-image",
+    "mask": 1073938465, "words": {"100": -32767, "101": 0, "110": 16387, "111": 0, "112": 0, "113": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "release-keeps-confirmed-image",
+    "mask": 1073938433, "words": {"100": -32767, "101": 0, "110": 16387, "111": 0, "112": 0, "113": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  }
+]

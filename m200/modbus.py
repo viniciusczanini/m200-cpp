@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass, fields
 
 from .model import fail, CompileError
 from .communication_properties import initial_properties, effective_config, signed_word, DOMAINS
+from .scalar_numeric import known
 
 
 READ_FUNCTIONS = {0: 3, 1: 2, 2: 1, 3: 4}
@@ -281,9 +282,11 @@ class _Execution:
     last_abort: object = None
     config: object = None
     request: bytes = b""
+    transport: object = None
     token: object = None
     started_ms: int = 0
     destination: object = None
+    indeterminate: object = None
 
 
 class CommunicationEngine:
@@ -291,11 +294,13 @@ class CommunicationEngine:
 
     The injected transport implements start(config,pdu,now_ms)->token,
     poll(token,now_ms)->bytes|None|BROADCAST_COMPLETE and cancel(token).
+    The adapter that accepted a token owns it until the exchange is retired.
     A missing transport yields Refused/ChannelNotConfigured (255/15).
     Simultaneous Abort wins over Execute and an occupied link yields
     Refused/SystemResourceMissing (255/11): conservative local policies, not
     claims about undocumented PLC scheduling. No automatic retry or queue.
     Each key must be updated once per simulated FB invocation; status() is pure.
+    The VM can supply its word validity image alongside the raw MW list.
     """
 
     def __init__(self, transport=None):
@@ -337,40 +342,56 @@ class CommunicationEngine:
     def lifecycle(self, event):
         """Explicit local lifecycle, separate from the VM's scan scheduler.
 
-        Cold restores configured properties; warm preserves them. STOP cancels
-        active tokens. Edge history is re-armed so first TRUE after RUN does not
-        silently become an Execute rising edge. Exact controller resumption is
-        still an official runtime acceptance case.
+        STOP, power loss and cold initialization retire active tokens and
+        reset edge history. Cold restores configured properties. Warm return
+        preserves properties after the power-off event has retired the tokens.
+        Exact controller resumption is a separate runtime acceptance case.
         """
-        if event not in ("cold", "warm", "stop"):
+        if event not in ("cold", "warm", "stop", "power_off"):
             fail("unknown communication lifecycle event")
         if event == "warm":
             return
+        pending = []
         for key, state in self._states.items():
-            if state.status.busy:
-                self._release(key, state, cancel=True)
+            was_busy = state.status.busy
             state.status = CommunicationStatus()
             state.last_execute = state.last_abort = None
+            if was_busy:
+                pending.append((state.transport, state.token))
+                self._release(key, state)
         if event == "cold":
             self._properties = {key: initial_properties(cfg) for key, cfg in self._definitions.items()}
             self._property_writes.clear()
+        cancel_error = None
+        for transport, token in pending:
+            try:
+                transport.cancel(token)
+            except Exception as error:
+                # Every exchange was already retired; still notify the other
+                # link if one adapter cancellation fails.
+                if cancel_error is None:
+                    cancel_error = error
+        if cancel_error is not None:
+            raise cancel_error
 
     def status(self, key):
         state = self._states.get(key)
         return state.status if state is not None else CommunicationStatus()
 
     def _release(self, key, state, cancel=False):
-        if cancel and self.transport is not None:
-            self.transport.cancel(state.token)
+        transport, token = state.transport, state.token
         if (
             state.config is not None
             and self._active_links.get(state.config.link) == key
         ):
             del self._active_links[state.config.link]
-        state.token = None
+        state.transport = state.token = None
         state.destination = None
+        state.indeterminate = None
+        if cancel:
+            transport.cancel(token)
 
-    def update(self, key, config, execute, abort, now_ms, words):
+    def update(self, key, config, execute, abort, now_ms, words, *, indeterminate=None):
         self.define(key, config)
         if type(execute) is not bool or type(abort) is not bool:
             fail("Modbus Execute and Abort inputs must be BOOL")
@@ -393,9 +414,9 @@ class CommunicationEngine:
                 return state.status
         else:
             current = config
-        return self._update(key, current, execute, abort, now_ms, words)
+        return self._update(key, current, execute, abort, now_ms, words, indeterminate)
 
-    def _update(self, key, config, execute, abort, now_ms, words):
+    def _update(self, key, config, execute, abort, now_ms, words, indeterminate):
         validate_config(config)
         if type(execute) is not bool or type(abort) is not bool:
             fail("Modbus Execute and Abort inputs must be BOOL")
@@ -415,17 +436,17 @@ class CommunicationEngine:
         if state.status.busy:
             active = state.config
             if abort_edge:
-                self._release(key, state, cancel=True)
                 state.status = CommunicationStatus(aborted=True, comm_error=2)
+                self._release(key, state, cancel=True)
             elif (
                 active.timeout_100ms
                 and now_ms - state.started_ms >= active.timeout_100ms * 100
             ):
-                self._release(key, state, cancel=True)
                 state.status = CommunicationStatus(error=True, comm_error=1)
+                self._release(key, state, cancel=True)
             else:
                 try:
-                    response = self.transport.poll(state.token, now_ms)
+                    response = state.transport.poll(state.token, now_ms)
                     if response is None:
                         return state.status
                     broadcast = active.link == "SL1" and active.id == 0
@@ -448,24 +469,29 @@ class CommunicationEngine:
                             else active.index_data
                         )
                         state.destination[index : index + len(result)] = result
+                        if state.indeterminate is not None:
+                            # All response words have been validated. Mark only the
+                            # overwritten cells known and leave arithmetic flags alone.
+                            state.indeterminate.write(index, len(result), 0)
                     self._release(key, state)
                     state.status = CommunicationStatus(done=True)
                 except (ModbusProtocolError, ModbusTransportError) as error:
-                    self._release(key, state, cancel=True)
                     state.status = CommunicationStatus(
                         error=True,
                         comm_error=error.comm_error,
                         oper_error=error.oper_error,
                     )
+                    self._release(key, state, cancel=True)
             # Execute edges during an exchange never schedule a second one.
             return state.status
 
         if execute_edge and not abort_edge:
+            transport = self.transport
             if config.link in self._active_links:
                 state.status = CommunicationStatus(
                     error=True, comm_error=255, oper_error=11
                 )
-            elif self.transport is None:
+            elif transport is None:
                 state.status = CommunicationStatus(
                     error=True, comm_error=255, oper_error=15
                 )
@@ -485,9 +511,11 @@ class CommunicationEngine:
                     and len(words) < output_index + output_count
                 ):
                     fail("Modbus local response buffer is too small")
+                if indeterminate is not None and config.kind != "READ_VAR":
+                    known(indeterminate.read(config.index_data, config.data_words))
                 request = encode_request(config, words)
                 try:
-                    token = self.transport.start(config, request, now_ms)
+                    token = transport.start(config, request, now_ms)
                 except (ModbusProtocolError, ModbusTransportError) as error:
                     state.status = CommunicationStatus(
                         error=True,
@@ -496,8 +524,9 @@ class CommunicationEngine:
                     )
                 else:
                     state.config, state.request = config, request
-                    state.token, state.started_ms = token, now_ms
+                    state.transport, state.token, state.started_ms = transport, token, now_ms
                     state.destination = words
+                    state.indeterminate = indeterminate
                     self._active_links[config.link] = key
                     state.status = CommunicationStatus(busy=True)
         return state.status

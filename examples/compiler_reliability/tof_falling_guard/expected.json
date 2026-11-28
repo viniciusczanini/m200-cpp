@@ -1,0 +1,12 @@
+[
+  {"label": "arm-high-in", "mask": 1, "words": {"70": 0}},
+  {"label": "indeterminate-preset-while-in-update-skipped", "mask": 1, "words": {"70": 0}},
+  {"label": "stop-holds-image", "mask": 1, "words": {"70": 0}},
+  {"label": "run-with-held-input-and-update-skipped", "mask": 1, "words": {"70": 0}},
+  {"label": "physical-fall-while-update-skipped-at-same-time", "mask": 1, "words": {"70": 0}},
+  {"label": "first-falling-in-after-run", "mask": 1, "words": {"70": 0}},
+  {"label": "off-delay-just-before-expiry", "mask": 1, "words": {"70": 2}},
+  {"label": "off-delay-expires-at-30ms", "mask": 0, "words": {"70": 3}},
+  {"label": "new-unknown-preset-with-input-already-low", "mask": 0, "words": {"70": 3}},
+  {"label": "held-low-does-not-start-another-delay", "mask": 0, "words": {"70": 3}}
+]

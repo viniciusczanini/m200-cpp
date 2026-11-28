@@ -1,0 +1,19 @@
+[
+  {"label": "idle", "mask": 0, "words": {"100": 42, "101": 0, "102": 0}, "modbus_events": []},
+  {"label": "first-broadcast-started", "mask": 2, "words": {"101": 0, "102": 0}, "modbus_events": []},
+  {"label": "before-first-deadline", "mask": 2, "words": {"101": 0, "102": 0}, "modbus_events": []},
+  {"label": "stop-with-completion-due", "mask": 2, "words": {"101": 0, "102": 0}, "modbus_events": [{"transaction": 1, "action": "cancel"}]},
+  {"label": "run-with-start-held-same-clock", "mask": 0, "words": {"101": 0, "102": 0}, "modbus_events": []},
+  {"label": "release-same-clock", "mask": 0, "words": {"101": 0, "102": 0}, "modbus_events": []},
+  {"label": "retry-same-clock", "mask": 2, "words": {"101": 0, "102": 0}, "modbus_events": []},
+  {"label": "old-completion-during-retry", "mask": 2, "words": {"101": 0, "102": 0}, "modbus_events": []},
+  {"label": "retry-completes-at-99ms", "mask": 1, "words": {"100": 42, "101": 0, "102": 0}, "modbus_events": [{"transaction": 2, "action": "broadcast completed", "reply": 1}]},
+  {"label": "done-with-start-held", "mask": 1, "words": {"101": 0, "102": 0}, "modbus_events": []},
+  {"label": "release-after-done", "mask": 0, "words": {"101": 0, "102": 0}, "modbus_events": []},
+  {"label": "start-exact-deadline-test", "mask": 2, "words": {"101": 0, "102": 0}, "modbus_events": []},
+  {"label": "exact-deadline-test-busy-at-99ms", "mask": 2, "words": {"101": 0, "102": 0}, "modbus_events": []},
+  {"label": "timeout-wins-over-send-completion", "mask": 8, "words": {"101": 1, "102": 0}, "modbus_events": [{"transaction": 3, "action": "cancel"}]},
+  {"label": "release-after-timeout", "mask": 0, "words": {"101": 0, "102": 0}, "modbus_events": []},
+  {"label": "start-invalid-echo-test", "mask": 2, "words": {"101": 0, "102": 0}, "modbus_events": []},
+  {"label": "echo-is-not-a-broadcast-completion", "mask": 8, "words": {"100": 42, "101": 0, "102": 2}, "modbus_events": [{"transaction": 4, "action": "reply delivered", "reply": 1}, {"transaction": 4, "action": "cancel"}]}
+]

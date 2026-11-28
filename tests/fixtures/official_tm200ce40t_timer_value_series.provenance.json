@@ -1,0 +1,29 @@
+{
+  "sha256": "047bea59281824e3c4d839a3dda13a9bcf1dabd818a565f122ef231374106eef",
+  "cpu": "TM200CE40T",
+  "native_editor": "EcoStruxure Machine Expert Basic 1.4 build 484",
+  "acquisition": "Converted the IL-only timer value rung to Ladder and saved it in the native editor.",
+  "rung_index": 20,
+  "rung": [
+    "LD 1",
+    "OPER [ %MW70 := %TM0.V ]",
+    "OPER [ %MW71 := %TM1.V ]",
+    "[ %MW72 := %TM2.V ]"
+  ],
+  "all_on_row_zero": [
+    ["Short", 0],
+    ["Comparison", 1],
+    ["Comparison", 3],
+    ["Line", 5],
+    ["Line", 6],
+    ["Line", 7],
+    ["Line", 8],
+    ["Operation", 9]
+  ],
+  "simulator_readback": [
+    {"input_mask": 0, "timer_values": [0, 5, 0], "words_70_to_72": [0, 5, 0]},
+    {"input_mask": 8, "timer_values": [5, 0, 5], "words_70_to_72": [5, 0, 5]}
+  ],
+  "simulator_time_base_min_ms": 50,
+  "simulator_reference": "Schneider Electric RN0000000012.05, p. 29"
+}

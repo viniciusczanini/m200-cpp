@@ -16,6 +16,17 @@ API = {
 }
 
 
+def sampled_memory(rungs):
+    """Memory cells whose values are sampled at master-cycle entry."""
+    return {
+        parts[1]
+        for rung in rungs
+        for line in rung
+        for parts in (line.split(maxsplit=1),)
+        if len(parts) == 2 and parts[0] in BASE and re.fullmatch(r"%M[0-9]+", parts[1])
+    }
+
+
 def operand(text):
     m = re.fullmatch(r"%(I0\.|M)(0|[1-9][0-9]*)", text)
     if m is None or int(m[2]) >= (24 if m[1] == "I0." else 1024):

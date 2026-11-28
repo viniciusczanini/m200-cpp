@@ -255,10 +255,29 @@ for name, body in {
     "auto_bool": "void scan(){auto a=plc::input(0);plc::output(0,a);}",
 }.items():
     differential(name, source(name, body), frames(128))
+conditional_timer_frames = [{"inputs": {0: start}, "dt_ms": 10}
+                            for start in (False, True, False, False, True)]
+conditional_timer = differential(
+    "conditional_timer_update",
+    source(
+        "conditional_timer_update",
+        "plc::Ton t{0,10,2};void scan(){if(plc::input(0)){t.update(true);}"
+        "plc::output(0,t.done());}",
+    ),
+    conditional_timer_frames,
+)
+if conditional_timer is not None:
+    machine = Machine(conditional_timer)
+    observed = [machine.step(frame["inputs"], frame["dt_ms"])[0]
+                for frame in conditional_timer_frames]
+else:
+    observed = None
+expected = [False, False, False, True, True]
+record("skipped_timer_update_preserves_elapsed_time", "PASS" if observed == expected else "BUG",
+       observed=observed, expected=expected)
 for name, body in {
     "int_promotion_arithmetic": "void scan(){bool a=plc::input(0);bool q=a+a;plc::output(0,q);}",
     "bitwise_or": "void scan(){plc::output(0,plc::input(0)|plc::input(1));}",
-    "conditional_update": "plc::Ton t{5};void scan(){if(plc::input(0)){bool q=t.update(true);}}",
     "duplicate_update": "plc::RisingEdge e;void scan(){bool a=e.update(true),b=e.update(false);}",
     "update_in_helper": "plc::Ton t{5};bool f(bool a){return t.update(a);}void scan(){plc::output(0,f(true));}",
     "update_temporary": "void scan(){bool q=plc::RisingEdge{}.update(true);plc::output(0,q);}",
@@ -368,8 +387,10 @@ victim.write_bytes((art3 / "program.il").read_bytes())
 original = victim.read_bytes()
 (art3 / "program.il").unlink()
 (art3 / "program.il").symlink_to(victim)
-build_artifacts(p, art3)
-assert victim.read_bytes() == original and not (art3 / "program.il").is_symlink()
+active = art3.resolve(strict=True)
+expect_reject("owned_artifact_symlink_refused", lambda: build_artifacts(p, art3))
+assert art3.resolve(strict=True) == active
+assert victim.read_bytes() == original and (art3 / "program.il").readlink() == victim
 record("owned_artifact_symlink_victim_preserved", "PASS")
 expect_reject("decompile_same_source", lambda: decompile_file(base, base))
 alias = out / "source-alias.cpp"
@@ -415,3 +436,5 @@ print(
     ),
     flush=True,
 )
+if any(counts.get(status) for status in ("BUG", "CRASH", "CLEAN_ERROR")):
+    raise SystemExit(1)

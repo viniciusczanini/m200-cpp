@@ -89,7 +89,7 @@ void scan(){plc::BooleanStack s;plc::write_word(0,0);
         program = self.compile("void scan(){plc::output(0,plc::system(1));}")
         template = ROOT / "tests/fixtures/official_tm200ce40t_memory.smbp"
         exported = write_project(program, template, self.work / "warm-bit.smbp")
-        self.assertEqual(exported.rungs, [["LD %S1", "ST %Q0.0"]])
+        self.assertEqual(exported.rungs, [["LD %S13", "R %Q0.0"], ["LD %S1", "ST %Q0.0"]])
         for op in ("ST", "S", "R"):
             with self.subTest(op=op), self.assertRaisesRegex(CompileError, "permission"):
                 validate(Program([["LD %I0.0", f"{op} %S1"]]))
@@ -104,8 +104,11 @@ void scan(){plc::BooleanStack s;plc::write_word(0,0);
         self.assertFalse(machine.step(timer_event="warm_restart")[0])
         warm_flag = True
         self.assertTrue(machine.step()[0])
+        missing_provider = Machine(exported)
+        missing_provider.outputs[0] = True
         with self.assertRaisesRegex(CompileError, "runtime adapter required for read_bit %S1"):
-            Machine(exported).step(timer_event="warm_restart")
+            missing_provider.step(timer_event="warm_restart")
+        self.assertFalse(missing_provider.outputs[0])
 
         harness = """#include <cstdio>
 #include <cstring>

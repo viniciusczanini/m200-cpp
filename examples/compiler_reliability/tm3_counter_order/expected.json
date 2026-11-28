@@ -1,0 +1,18 @@
+[
+  {"label": "first-run-resets-counter", "mask": 4, "words": {"70": 0, "71": 0}},
+  {"label": "first-up", "mask": 0, "words": {"70": 1, "71": 1}},
+  {"label": "release-both-count-inputs", "mask": 0, "words": {"70": 1, "71": 1}},
+  {"label": "simultaneous-counts-reach-preset-only-after-up", "mask": 1, "words": {"70": 2, "71": 1}},
+  {"label": "held-count-inputs-do-not-repeat", "mask": 0, "words": {"70": 1, "71": 1}},
+  {"label": "release-count-inputs-again", "mask": 0, "words": {"70": 1, "71": 1}},
+  {"label": "up-alone-publishes-expansion", "mask": 2147549211, "words": {"70": 2, "71": 2}},
+  {"label": "stop-holds-local-image", "mask": 2147549211, "words": {"70": 2, "71": 2}},
+  {"label": "run-resets-counter-with-both-commands-held", "mask": 4, "words": {"70": 0, "71": 0}},
+  {"label": "held-count-inputs-cannot-count-after-run", "mask": 0, "words": {"70": 0, "71": 0}},
+  {"label": "release-held-commands-after-run", "mask": 0, "words": {"70": 0, "71": 0}},
+  {"label": "fresh-simultaneous-edges-count-up-then-down", "mask": 0, "words": {"70": 1, "71": 0}},
+  {"label": "release-both-before-fresh-up", "mask": 0, "words": {"70": 0, "71": 0}},
+  {"label": "first-fresh-up-after-run", "mask": 0, "words": {"70": 1, "71": 1}},
+  {"label": "release-first-fresh-up", "mask": 0, "words": {"70": 1, "71": 1}},
+  {"label": "second-fresh-up-restores-expansion", "mask": 2147549211, "words": {"70": 2, "71": 2}}
+]

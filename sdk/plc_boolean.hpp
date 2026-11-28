@@ -124,6 +124,7 @@ inline bool boolean_access(const char* text,bool write,bool value,bool reset=fal
             }else if(!boolean_system_writable(n))__builtin_trap();
             if(!boolean_bit_hook)__builtin_trap();return boolean_bit_hook(text,true,value);
         }
+        if (n == 1 && warm_start_modeled) return warm_start_pending;
         if(n==4||n==5||n==6||n==7||n==13||n==17||n==18||n==20||n==50||n==51||n==52||n==59)return system(n);
         if(!boolean_bit_hook)__builtin_trap();return boolean_bit_hook(text,false,false);
     }

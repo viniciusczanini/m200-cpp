@@ -1,0 +1,13 @@
+{
+  "sha256": "bacf9ff6b991ecde4f077a5bd4c96933f8aff71bd0997376b907ddb26d40bf5d",
+  "cpu": "TM200CE40T",
+  "native_editor": "EcoStruxure Machine Expert Basic 1.4 build 484",
+  "acquisition": "IL-only target rung converted to Ladder and saved by the native editor.",
+  "rung_index": 3,
+  "rung": ["LD %M0", "OR %M1", "AND %M2", "ST %M0"],
+  "graph": {
+    "parallel": [[0, 0, "Down, Left, Right"], [1, 0, "Up, Left"]],
+    "mask": [0, 1, "Left, Right"],
+    "coil": [0, 10, "Left"]
+  }
+}

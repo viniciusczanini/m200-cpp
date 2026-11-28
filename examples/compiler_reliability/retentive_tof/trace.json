@@ -1,0 +1,21 @@
+[
+  {"dt_ms": 0, "inputs": {"0": true, "1": true, "2": true, "3": true}},
+  {"dt_ms": 20, "inputs": {"2": true}},
+  {"dt_ms": 5, "inputs": {"0": true, "2": true}},
+  {"dt_ms": 9, "inputs": {"2": true}},
+  {"dt_ms": 0},
+  {"dt_ms": 137, "timer_event": "power_off"},
+  {"dt_ms": 1, "timer_event": "warm_restart"},
+  {"dt_ms": 39},
+  {"dt_ms": 1},
+  {"dt_ms": 0, "timer_event": "stop"},
+  {"dt_ms": 0, "timer_event": "run"},
+  {"dt_ms": 0, "inputs": {"4": true}},
+  {"dt_ms": 41, "timer_event": "power_off"},
+  {"dt_ms": 0, "timer_event": "warm_restart"},
+  {"dt_ms": 0, "timer_event": "cold_restart", "inputs": {"3": true}},
+  {"dt_ms": 0, "inputs": {"0": true, "2": true}},
+  {"dt_ms": 49, "inputs": {"2": true}},
+  {"dt_ms": 1},
+  {"dt_ms": 0}
+]

@@ -43,6 +43,8 @@ from .rtc import NUMERIC_PATTERN as RTC_PATTERN, numeric_reference as rtc_refere
 
 from .sequences import NUMERIC_PATTERN as DRUM_PATTERN, reference as sequence_reference
 
+WORD_SIGN_COMPARISON = re.compile(r"\[\s*(%MW[0-9]+)\s*(?:<\s*0|(?P<less_equal><=\s*-1))\s*\]")
+
 VALUE_PATTERN = (
     "(?:"
     + WORD_PATTERN
@@ -378,6 +380,57 @@ def operation(line):
 
 def is_operation(line):
     return line.startswith("[") or re.match(r"OPER(?:\s|$)", line) is not None
+
+
+SERIAL_WORD_GUARD = re.compile(r"(?:LDN? %M[0-9]+|LD[NFR]? %I0\.(?:[0-9]|1[0-9]|2[0-3]))")
+SERIAL_WORD_ADD = re.compile(r"OPER \[\s*(%MW[0-9]+)\s*:=\s*(%MW[0-9]+)\s*\+\s*1\s*\]")
+SERIAL_WORD_COPY = re.compile(r"\[\s*(%MW[0-9]+)\s*:=\s*(%MW[0-9]+)\s*\]")
+TIMER_VALUE_MOVE = re.compile(r"\[\s*(%MW[0-9]+)\s*:=\s*(%TM[0-9]+\.V)\s*\]")
+PACKED_OUTPUT_MOVE = re.compile(r"OPER \[\s*%Q0\.(?:0|8):([2-9]|1[0-6])\s*:=\s*%M[0-9]+:\1\s*\]")
+PACKED_CLEAR_GUARD = re.compile(r"LD (?:%S13|%I0\.(?:[0-9]|1[0-9]|2[0-3]))")
+PACKED_OUTPUT_CLEAR = re.compile(r"OPER \[\s*%Q0\.(?:0|8):(?:[1-9]|1[0-6])\s*:=\s*0\s*\]")
+PACKED_MEMORY_CLEAR = re.compile(r"\[\s*%M[0-9]+:(?:[1-9]|1[0-6])\s*:=\s*0\s*\]")
+
+
+def is_serial_packed_clear(rung):
+    """Recognize a guarded embedded-output clear followed by a memory clear."""
+    return (len(rung) == 3 and PACKED_CLEAR_GUARD.fullmatch(rung[0])
+            and PACKED_OUTPUT_CLEAR.fullmatch(rung[1]) and PACKED_MEMORY_CLEAR.fullmatch(rung[2]))
+
+
+def is_serial_word_increment(rung):
+    """Recognize the observed Master Ladder forms with two series operations."""
+    if len(rung) == 3:
+        if not SERIAL_WORD_GUARD.fullmatch(rung[0]):
+            return False
+    elif len(rung) == 4:
+        if not (
+            re.fullmatch(r"LD %M[0-9]+", rung[0])
+            and re.fullmatch(r"ANDN %M[0-9]+", rung[1])
+        ):
+            return False
+    else:
+        return False
+    addition = SERIAL_WORD_ADD.fullmatch(rung[-2])
+    copy = SERIAL_WORD_COPY.fullmatch(rung[-1])
+    return bool(addition and copy and addition[1] != addition[2]
+                and addition.groups() == (copy[2], copy[1]))
+
+
+def is_serial_timer_value_move(rung):
+    if len(rung) != 4 or rung[0] != "LD 1" or any(not line.startswith("OPER ") for line in rung[1:-1]):
+        return False
+    moves = [TIMER_VALUE_MOVE.fullmatch(line) for line in (rung[1][5:], rung[2][5:], rung[3])]
+    if not all(moves):
+        return False
+    destinations, sources = zip(*(move.groups() for move in moves))
+    return len(set(destinations)) == len(set(sources)) == 3
+
+
+def is_serial_output_timer_move(rung):
+    """Recognize a packed output copy followed by all three timer-value moves."""
+    return bool(len(rung) == 5 and PACKED_OUTPUT_MOVE.fullmatch(rung[1])
+                and is_serial_timer_value_move([rung[0], *rung[2:]]))
 
 
 def instruction_operation(line):

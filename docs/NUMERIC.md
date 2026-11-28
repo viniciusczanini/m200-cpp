@@ -32,12 +32,73 @@ SDK primitives cannot represent poison. Reading an incompletely repaired word
 into a primitive can trap earlier in the SDK. This remains a visible gap,
 rather than a usable zero. Destination/copy APIs provide the supported route.
 
-S18 remains set until explicitly cleared; valid operations and later scans do
-not clear it. S17 changes to the last original bit shifted out by SHL/SHR/ROL/ROR;
+In the local VM and SDK, S18 stays set until the program clears it. S17
+changes to the last original bit shifted out by SHL/SHR/ROL/ROR;
 unrelated operations preserve it. Signed overflow retains low destination bits
 under the documented local modular policy. The manual's word-add example does
 not independently qualify every firmware overflow bit pattern. S/ST/STN writes
 to clear-only flags are rejected; R is preserved through reverse and projects.
+
+On the TM200CE40T simulator in Machine Expert - Basic 1.4 build 484,
+two rungs read the same word as `%MW20 < 0` and `%MW20:X15`. Equality contacts
+confirmed each tested value. The sign bit matched the six expected results
+for `0`, `-32768`, `-1`, `1`, `32767`, and `0` again, with S18 clear
+throughout. The less-than-zero contact gave false on both negative values.
+An earlier probe also observed that result before and after clearing S18
+following a word addition. In a second project with the same word values
+and sign-bit control, `%MW20 <= -1` gave true on all six scans, including
+zero and both positive values. The physical controller remains unverified.
+[Schneider Generic Functions Library Guide](https://www.se.com/be/en/download/document/EIO0000003289/)
+
+For a functional-level 21 SMBP build, the compiler can lower either contact
+to the sign bit in an isolated master scan. The local proof must preserve
+the original writes and first read fault from every state entering a bounded
+sequence of preceding rungs. An indeterminate lower bit can make a whole-word
+comparison fault while the sign bit alone succeeds. The compiler can preserve
+the read by testing the word for equality with itself immediately before
+testing the sign bit in the same series rung. This series matched the six
+literal states on the same simulator. The compiler checks the original and
+candidate rung from arbitrary initial state and requires the candidate to fit
+the native rung. If neither proof succeeds, the original contact remains.
+The `native_word_sign_translation_validation` and
+`native_word_sign_full_read_translation_validation` entries in `report.json`
+record decisions and counterexamples. For remaining contacts, `m200c validate`
+reports the simulator compatibility warning if the affected range is reachable
+or unresolved. The affected range is negative for `< 0` and nonnegative for
+`<= -1`. `--strict` rejects those builds before publication.
+
+On the TM200CE40T simulator in Machine Expert - Basic 1.4 build 484,
+the tested in-range double-word ADD and SUB set S18 immediately after the
+instruction, including on the first enabled ADD after a new RUN. The probe
+cleared and sampled S18 before each instruction. This also occurred for a
+literal or double-word operand and an in-place ADD. The tested raw copy and
+in-range word ADD left the flag clear. The separate ADD-and-copy build and
+the fused build had the same observed outputs. The local VM and SDK follow
+the documented overflow rule. For a checked increment by one, comparing
+the input to `2147483647` before the increment identified the overflow
+case in the simulator. The flag behavior of the physical controller
+remains unverified. [Schneider Generic Functions Library Guide](https://www.se.com/be/en/download/document/EIO0000003289/)
+
+When a template selects an SMBP build, `m200c validate` identifies both
+the 32-bit ADD or SUB and the reachable `%S18` read. The analysis accounts
+for guarded clears and flags that can carry into a later scan. For partially
+analyzed paths, such as a call into a subroutine, a compatibility diagnostic
+reports a possible dependency. `compile` records it in `report.json`, and
+`--strict` rejects the build before publishing. To check whether an
+increment by one would overflow, compare the unchanged operand with
+`2147483647` before performing the increment.
+
+## Packed embedded inputs into DWORDs
+
+`read_input_bits_i32` packs the selected inputs from low to high and sets the
+unused destination bits to zero. Before exporting a guarded copy to SMBP, the
+compiler proves that the destination is written only after all enabled reads
+succeed and that a disabled guard preserves both destination words. The Basic
+editor rejects a direct `%M:32` to `%MD` transfer. For widths above two bits,
+the exporter builds the value in two private words and publishes it with a
+single typed DWORD copy. SMBP export rejects this form when indexed memory
+could reach the private words. Use direct addresses for the packed copy's
+project or sample and assemble it with explicitly owned storage.
 
 ## Constants
 

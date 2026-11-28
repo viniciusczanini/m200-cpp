@@ -1,0 +1,19 @@
+[
+  {"label": "initial", "mask": 0, "words": {"100": 0, "101": 0, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "qualify-first", "mask": 0, "words": {"100": 0, "101": 0, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "one-ms-before-first-request", "mask": 0, "words": {"100": 0, "101": 0, "102": 1}, "modbus_starts": [], "modbus_events": []},
+  {"label": "first-request", "mask": 32768, "words": {"100": 0, "101": 0, "102": 2}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []},
+  {"label": "first-response-sets-both-expansion-endpoints", "mask": 2147549185, "words": {"100": -32767, "101": 0, "102": 2}, "modbus_starts": [], "modbus_events": [{"transaction": 1, "action": "reply delivered", "reply": 1}]},
+  {"label": "release-keeps-expanded-image", "mask": 2147549184, "words": {"100": -32767, "101": 0, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "qualify-second", "mask": 2147549184, "words": {"100": -32767, "101": 0, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "second-request-keeps-expanded-image", "mask": 2147581952, "words": {"100": -32767, "101": 0, "102": 2}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []},
+  {"label": "before-timeout-expanded-image-still-live", "mask": 2147581952, "words": {"100": -32767, "101": 0, "102": 2}, "modbus_starts": [], "modbus_events": []},
+  {"label": "timeout-wins-and-clears-expansion", "mask": 2, "words": {"100": -32767, "101": 1, "102": 2}, "modbus_starts": [], "modbus_events": [{"transaction": 2, "action": "cancel"}]},
+  {"label": "held-start-at-same-time-does-not-reissue", "mask": 2, "words": {"100": -32767, "101": 1, "102": 2}, "modbus_starts": [], "modbus_events": []},
+  {"label": "release-after-timeout", "mask": 0, "words": {"100": -32767, "101": 0, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "fresh-start-requalifies", "mask": 0, "words": {"100": -32767, "101": 0, "102": 0}, "modbus_starts": [], "modbus_events": []},
+  {"label": "retry-request", "mask": 32768, "words": {"100": -32767, "101": 0, "102": 2}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []},
+  {"label": "retry-pending-one-ms-before-collision", "mask": 32768, "words": {"100": -32767, "101": 0, "102": 2}, "modbus_starts": [], "modbus_events": []},
+  {"label": "only-fresh-response-commits-expansion", "mask": 1073872897, "words": {"100": 16386, "101": 0, "102": 2}, "modbus_starts": [], "modbus_events": [{"transaction": 3, "action": "reply delivered", "reply": 1}]},
+  {"label": "held-start-after-fresh-response", "mask": 1073872897, "words": {"100": 16386, "101": 0, "102": 2}, "modbus_starts": [], "modbus_events": []}
+]

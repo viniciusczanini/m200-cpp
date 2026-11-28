@@ -1,0 +1,30 @@
+{
+  "format": "m200-cpp-il-v1",
+  "target": "TM200CE40T",
+  "rungs": [
+    ["LDR %I0.0", "ST %M0"],
+    ["LD %I0.3", "[%MW40:=0]"],
+    ["LD %I0.3", "[%MW41:=0]"],
+    ["LD %I0.3", "[%MW42:=0]"],
+    ["LD %I0.3", "[%MW43:=0]"],
+    ["LD [%MW40=1]", "AND %I0.2", "[%MW40:=0]"],
+    ["LD [%MW40=0]", "OR [%MW40=3]", "AND %M0", "ANDN %I0.2", "ANDN %I0.3", "ST %M1"],
+    ["LD %M1", "[%MW40:=1]"],
+    ["LD %M1", "[%MW41:=%MW41+1]"],
+    ["LD [%MW40=1]", "ST %M2"],
+    ["BLK %TM0", "LD %M2", "IN", "OUT_BLK", "LD Q", "ST %Q0.3", "END_BLK"],
+    ["LD %M2", "AND %I0.1", "ST %M3"],
+    ["LD %M2", "ANDN %I0.1", "AND %Q0.3", "ST %M4"],
+    ["LD %M3", "[%MW40:=3]"],
+    ["LD %M3", "[%MW42:=%MW42+1]"],
+    ["LD %M4", "[%MW40:=2]"],
+    ["LD %M4", "[%MW43:=%MW43+1]"],
+    ["LD 1", "[%MW44:=%TM0.V]"],
+    ["LD [%MW40=1]", "ST %Q0.0"],
+    ["LD [%MW40=3]", "ST %Q0.1"],
+    ["LD [%MW40=2]", "ST %Q0.2"]
+  ],
+  "timers": {
+    "0": {"kind": "TON", "milliseconds": 3000, "base_ms": 1000}
+  }
+}

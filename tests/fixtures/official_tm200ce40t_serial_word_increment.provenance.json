@@ -1,0 +1,19 @@
+{
+  "sha256": "aa426cd01f1a6476fbb718c3cb2883caac0ada9102279e416163cddeefb0734d",
+  "cpu": "TM200CE40T",
+  "native_editor": "EcoStruxure Machine Expert Basic 1.4 build 484",
+  "acquisition": "Minimal IL fixture with no prebuilt graph, converted to native Ladder and saved by the official editor.",
+  "rung_index": 1,
+  "rung": [
+    "LDR %I0.0",
+    "OPER [ %MW1 := %MW2 + 1 ]",
+    "[ %MW2 := %MW1 ]"
+  ],
+  "graph": {
+    "series_assign_column": 1,
+    "series_assign_type": "Comparison",
+    "terminal_copy_column": 9,
+    "terminal_copy_type": "Operation",
+    "connection": "Left, Right"
+  }
+}

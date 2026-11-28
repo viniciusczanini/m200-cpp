@@ -1,0 +1,21 @@
+[
+  {"label": "configured-five-changed-to-seven", "mask": 1, "words": {"70": 7, "71": 0}},
+  {"label": "first-falling-edge", "mask": 1, "words": {"70": 7, "71": 0}},
+  {"label": "rising-edge-retains-two-ticks", "mask": 1, "words": {"70": 7, "71": 2}},
+  {"label": "second-falling-edge-continues-from-two", "mask": 1, "words": {"70": 7, "71": 2}},
+  {"label": "one-ms-to-next-tick", "mask": 1, "words": {"70": 7, "71": 2}},
+  {"label": "outage-freezes-image-and-timer", "mask": 1, "words": {"70": 7, "71": 2}},
+  {"label": "warm-resume-does-not-count-outage", "mask": 1, "words": {"70": 7, "71": 2}},
+  {"label": "preserved-fractional-tick-after-one-ms", "mask": 1, "words": {"70": 7, "71": 3}},
+  {"label": "one-ms-before-the-changed-preset-deadline", "mask": 1, "words": {"70": 7, "71": 6}},
+  {"label": "stop-at-deadline-holds-previous-image", "mask": 1, "words": {"70": 7, "71": 6}},
+  {"label": "run-at-same-clock-observes-expiry", "mask": 0, "words": {"70": 7, "71": 7}},
+  {"label": "indeterminate-preset-written-after-expiry", "mask": 0, "words": {"70": 7, "71": 7}},
+  {"label": "second-outage-holds-expired-image", "mask": 0, "words": {"70": 7, "71": 7}},
+  {"label": "warm-return-keeps-indeterminate-preset-unobserved", "mask": 0, "words": {"70": 7, "71": 7}},
+  {"label": "cold-restart-restores-known-configured-preset", "mask": 0, "words": {"70": 5, "71": 0}},
+  {"label": "fresh-arm-after-cold", "mask": 1, "words": {"70": 5, "71": 0}},
+  {"label": "fresh-falling-edge-starts-at-zero", "mask": 1, "words": {"70": 5, "71": 0}},
+  {"label": "one-ms-before-the-restored-preset-deadline", "mask": 1, "words": {"70": 5, "71": 4}},
+  {"label": "restored-five-tick-preset-expires", "mask": 0, "words": {"70": 5, "71": 5}}
+]

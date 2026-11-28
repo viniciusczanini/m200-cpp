@@ -1,0 +1,9 @@
+[
+  {"request": "0200110010", "replies": [{"after_ms": 4, "pdu": "02020180"}]},
+  {"request": "0200110010", "replies": [{"after_ms": 99, "pdu": "8206"}]},
+  {"request": "0200110010", "replies": [
+    {"after_ms": 99, "pdu": "8306"},
+    {"after_ms": 101, "pdu": "0202ffff"}
+  ]},
+  {"request": "0200110010", "replies": [{"after_ms": 8, "pdu": "020205c0"}]}
+]

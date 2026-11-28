@@ -1,0 +1,14 @@
+[
+  {"request": "0200110010", "replies": [
+    {"after_ms": 99, "kind": "error", "comm_error": 255, "oper_error": 6},
+    {"after_ms": 104, "pdu": "02027856"}
+  ]},
+  {"request": "0200110010", "replies": [
+    {"after_ms": 100, "kind": "error", "comm_error": 255, "oper_error": 6}
+  ]},
+  {"request": "0200110010", "replies": [
+    {"after_ms": 100, "kind": "error", "comm_error": 255, "oper_error": 6},
+    {"after_ms": 103, "kind": "error", "comm_error": 255, "oper_error": 6}
+  ]},
+  {"request": "0200110010", "replies": [{"after_ms": 7, "pdu": "02023412"}]}
+]

@@ -1,0 +1,110 @@
+[
+  {
+    "label": "seed-overlapping-transmit-buffer",
+    "mask": 0, "words": {"100": 0, "101": -21846, "102": 4660, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "first-request-start",
+    "mask": 8, "words": {"100": 0, "101": -21846, "102": 4660, "103": 0},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "first-response-populates-shared-word",
+    "mask": 2147549203, "words": {"100": -32767, "101": 4369, "102": 4660, "103": 0},
+    "modbus_starts": [], "modbus_events": [{"transaction": 1, "action": "reply delivered", "reply": 1}],
+    "modbus_discards": []
+  },
+  {
+    "label": "release-holds-confirmed-image",
+    "mask": 2147549187, "words": {"100": -32767, "101": 4369, "102": 4660, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "second-request-sends-confirmed-shared-word",
+    "mask": 2147549195, "words": {"100": -32767, "101": 4369, "102": 4660, "103": 0},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "request-still-pending-at-99ms",
+    "mask": 2147549195, "words": {"100": -32767, "101": 4369, "102": 4660, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "power-off-with-valid-reply-ready-at-100ms",
+    "mask": 2147549195, "words": {"100": -32767, "101": 4369, "102": 4660, "103": 0},
+    "modbus_starts": [], "modbus_events": [{"transaction": 2, "action": "cancel"}],
+    "modbus_discards": [{"transaction": 2, "reply": 1, "reason": "canceled-ready"}]
+  },
+  {
+    "label": "retained-return-clears-expansion-with-start-held",
+    "mask": 4, "words": {"100": -32767, "101": 4369, "102": 4660, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "held-start-leaves-block-idle",
+    "mask": 0, "words": {"100": -32767, "101": 4369, "102": 4660, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "release-before-deliberate-restart",
+    "mask": 0, "words": {"100": -32767, "101": 4369, "102": 4660, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "fresh-exchange-resends-unchanged-shared-word",
+    "mask": 8, "words": {"100": -32767, "101": 4369, "102": 4660, "103": 0},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "retired-duplicate-cannot-commit-shared-word",
+    "mask": 8, "words": {"100": -32767, "101": 4369, "102": 4660, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": [{"transaction": 2, "reply": 2, "reason": "retired"}]
+  },
+  {
+    "label": "fresh-exchange-still-busy-at-98ms",
+    "mask": 8, "words": {"100": -32767, "101": 4369, "102": 4660, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "fresh-reply-updates-both-words-at-99ms",
+    "mask": 3221422099, "words": {"100": -16381, "101": 8738, "102": 4660, "103": 0},
+    "modbus_starts": [], "modbus_events": [{"transaction": 3, "action": "reply delivered", "reply": 1}],
+    "modbus_discards": []
+  },
+  {
+    "label": "release-retains-fresh-image",
+    "mask": 3221422083, "words": {"100": -16381, "101": 8738, "102": 4660, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "next-exchange-sends-newly-confirmed-shared-word",
+    "mask": 3221422091, "words": {"100": -16381, "101": 8738, "102": 4660, "103": 0},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "next-response-updates-both-words",
+    "mask": 1074003984, "words": {"100": 16388, "101": 13107, "102": 4660, "103": 0},
+    "modbus_starts": [], "modbus_events": [{"transaction": 4, "action": "reply delivered", "reply": 1}],
+    "modbus_discards": []
+  },
+  {
+    "label": "release-keeps-final-image",
+    "mask": 1074003968, "words": {"100": 16388, "101": 13107, "102": 4660, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  }
+]

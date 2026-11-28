@@ -15,6 +15,41 @@ FIELDS = {
     "Address", "Index", "Type", "Preset", "Base", "Comment", "Symbol",
     "IsRetentive", "IsDynamicPreset",
 }
+XOR_TIMER_LEVEL = "FunctLevelMan21_0"
+_MEMORY_BIT = r"%M(?:0|[1-9][0-9]{0,3})"
+_XOR_TIMER = re.compile(
+    rf"BLK %TM(0|[1-9][0-9]{{0,2}})\nLD ({_MEMORY_BIT})\nXOR ({_MEMORY_BIT})"
+    rf"\nIN\nOUT_BLK\nLD Q\nST ({_MEMORY_BIT})\nEND_BLK"
+)
+
+
+def xor_timer_shape(rung, timers, level_token):
+    """Recognize the exact direct-M XOR and static TON profile."""
+    if level_token != XOR_TIMER_LEVEL:
+        return None
+    _, body = split_label(rung)
+    match = _XOR_TIMER.fullmatch("\n".join(body))
+    if match is None:
+        return None
+    timer, left, right, output = match.groups()
+    timer = int(timer)
+    config = timers.get(timer)
+    if (config is None or config.kind != "TON" or config.retentive or config.dynamic_preset
+            or any(int(bit[2:]) >= 1024 for bit in (left, right, output))):
+        return None
+    return timer, left, right, output
+
+
+def xor_timer_series(rung, timers, level_token):
+    shape = xor_timer_shape(rung, timers, level_token)
+    if shape is None:
+        return None
+    _, _, contact, _ = shape
+    _, body = split_label(rung)
+    # XOR occupies the second contact's cell of the qualified one-row TON.
+    elements = series([*body[:2], f"AND {contact}", *body[3:]])
+    elements[1] = ("Xor", contact, 0, 1, "Left, Right")
+    return elements
 
 
 def read_configs(sw):
@@ -139,7 +174,7 @@ def simple(rung):
     return True
 
 
-def check_graph(node, lines, resources=None, level_token=None):
+def check_graph(node, lines, resources=None, level_token=None, *, timers=None):
     from .timer_graph import verify
 
     graph = node.find("LadderElements")
@@ -169,6 +204,11 @@ def check_graph(node, lines, resources=None, level_token=None):
         if expression and (typ != "Comparison" or descriptor):
             fail("unexpected Timer graphical expression field")
         actual.append((typ, expression if typ == "Comparison" else descriptor, row, col, e.findtext("ChosenConnection", "")))
+    if any(typ == "Xor" for typ, _, _, _, _ in actual):
+        expected = xor_timer_series(lines, timers or {}, level_token)
+        if expected is None or Counter(actual) != Counter(expected):
+            fail("Timer XOR graph does not match the qualified input and output binding")
+        return
     count = sum(typ == "Timer" for typ, _, _, _, _ in actual)
     if count > 1:
         if type(level_token) is not str:

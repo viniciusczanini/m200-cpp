@@ -1,0 +1,15 @@
+[
+  {"label": "receive-word-and-neighbor-indeterminate", "mask": 16, "words": {"104": 0}},
+  {"label": "start-exchange-before-timeout", "mask": 18, "words": {"104": 0}},
+  {"label": "timed-out-exchange", "mask": 24, "words": {"104": 1}},
+  {"label": "release-before-retry", "mask": 16, "words": {"104": 0}},
+  {"label": "start-exchange-before-malformed-reply", "mask": 18, "words": {"104": 0}},
+  {"label": "late-reply-from-first-token", "mask": 18, "words": {"104": 0}},
+  {"label": "malformed-reply-cannot-recover-destination", "mask": 24, "words": {"104": 0}},
+  {"label": "release-before-valid-retry", "mask": 16, "words": {"104": 0}},
+  {"label": "start-valid-retry", "mask": 18, "words": {"104": 0}},
+  {"label": "late-duplicate-from-first-token", "mask": 18, "words": {"104": 0}},
+  {"label": "validated-reply-recovers-destination", "mask": 21, "words": {"100": 4660, "104": 0}},
+  {"label": "held-command-retains-known-destination", "mask": 21, "words": {"100": 4660, "104": 0}},
+  {"label": "release-preserves-recovered-data", "mask": 16, "words": {"100": 4660, "104": 0}}
+]

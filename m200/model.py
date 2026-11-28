@@ -11,8 +11,41 @@ class CompileError(ValueError):
     pass
 
 
+class ScanFailure(CompileError):
+    def __init__(self, scan, message):
+        super().__init__("M200-E: " + message)
+        self.scan = scan
+
+
 def fail(message):
     raise CompileError("M200-E: " + message)
+
+
+def merge_rung_origins(first, second, instruction_sources):
+    """Keep the source positions of both rungs and map each emitted instruction."""
+    origins = (first or {}, second or {})
+    primary = [
+        {key: origin[key] for key in ("file", "line", "column", "generated") if key in origin}
+        for origin in origins
+    ]
+    ordered = primary.copy()
+    for key in ("coalesced_origins", "instruction_origins"):
+        for origin in origins:
+            ordered.extend(origin.get(key, ()))
+    unique = []
+    for location in ordered:
+        if location not in unique:
+            unique.append(location)
+    if len(unique) > 16:
+        return None
+    instructions = []
+    for rung, position in instruction_sources:
+        original = origins[rung].get("instruction_origins", ())
+        instructions.append(original[position] if position < len(original) else primary[rung])
+    result = {**primary[0], "instruction_origins": instructions}
+    if len(unique) > 1:
+        result["coalesced_origins"] = unique
+    return result
 
 
 def output_address(index):
@@ -64,6 +97,10 @@ class Program:
     step_counters: dict = field(default_factory=dict)
     drums: dict = field(default_factory=dict)
     tm3dq16t: bool = False
+    # Allocation provenance is internal. Imported IL and SMBP cannot claim it.
+    _compiler_owned_bits: frozenset = field(default_factory=frozenset, repr=False, compare=False)
+    _compiler_owned_words: frozenset = field(default_factory=frozenset, repr=False, compare=False)
+    _compiler_reserved_words: frozenset = field(default_factory=frozenset, repr=False, compare=False)
 
     @property
     def output_count(self):
@@ -296,6 +333,8 @@ def address(text, writable=False):
     limits = {"I0.": 24, "M": 1024, "S": 160, **dict.fromkeys(OUTPUT_BANKS, OUTPUT_BANK_SIZE)}
     if number >= limits[kind]:
         fail("address outside target range: " + text)
+    if kind in OUTPUT_BANKS and m.group(2) != str(number):
+        fail("digital output address must be canonical: " + text)
     if kind == "S":
         from .boolean_banks import system_bit
 

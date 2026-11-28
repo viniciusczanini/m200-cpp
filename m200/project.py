@@ -10,6 +10,7 @@ import os
 import re
 import tempfile
 import xml.etree.ElementTree as ET
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,21 +28,29 @@ from .subroutine_graph import (
 from .timer_profile import BASES, validate_options
 from .timer_xml import (
     read_configs as read_timers, write_configs as write_timers,
-    series as timer_graphics, check_graph as check_timer_graph,
+    series as timer_graphics, check_graph as check_timer_graph, xor_timer_series,
 )
 from .flow import ENDS, split_label
 from .indexed import has_indexed, direct_word_limit, has_indexed_bits
 from .bits import memory_bits_used
 from .edges import SERIES, contact_type
-from .boolean_graph import graphics as expression_graphics, validate_profile as validate_boolean_profile
+from .boolean_graph import (
+    graphics as expression_graphics, or_mask_graphics, or_reset_graphics,
+    parallel_coil_graphics, parallel_word_graphics, serial_bool_word_graphics,
+    validate_profile as validate_boolean_profile,
+)
 from .boolean_banks import BooleanConfig, config as boolean_config
-from .edge_functions import parse as expression_edge
+from .edge_functions import NATIVE_SUBROUTINE_PROOFS, parse as expression_edge
 from .numeric import (
     word_address,
     comparison,
     operation,
     Number,
     is_operation,
+    is_serial_output_timer_move,
+    is_serial_packed_clear,
+    is_serial_timer_value_move,
+    is_serial_word_increment,
     memory_words_used,
 )
 from .communication import parse_block
@@ -75,6 +84,7 @@ from .register_il import referenced_ids as register_ids
 TARGET = "TM200CE40T"
 LEFT_ONLY = {
     "Coil",
+    "NegativeCoil",
     "SetCoil",
     "ResetCoil",
     "Operation",
@@ -252,7 +262,7 @@ def graphics(rung, timer_column=3, communication_contact_column=0):
             op, arg = rung[-1].split()
             items.append(
                 (
-                    {"ST": "Coil", "S": "SetCoil", "R": "ResetCoil", "JMPC": "Jump"}[
+                    {"ST": "Coil", "STN": "NegativeCoil", "S": "SetCoil", "R": "ResetCoil", "JMPC": "Jump"}[
                         op
                     ],
                     arg,
@@ -293,7 +303,8 @@ def check_graph(rung_node, lines, program=None, level_token=None):
             | {("TM", i) for i in program.timers}
             | {("COMM", key) for key in program.communications}
         )
-        check_timer_graph(rung_node, lines, resources, level_token)
+        check_timer_graph(rung_node, lines, resources, level_token,
+                          timers=None if program is None else program.timers)
         return
     if lines[0].startswith("BLK %C"):
         resources = (
@@ -310,6 +321,12 @@ def check_graph(rung_node, lines, program=None, level_token=None):
         if rung_node.findtext("IsLadderSelected", "false").lower() == "true":
             fail("selected Ladder rung has no graphics")
         return
+    # The OR-mask geometry stays the same when the rung carries a jump label.
+    # Import checks the XML label against the instruction label separately.
+    observed_graph = or_mask_graphics(lines)
+    if observed_graph is None and label is None:
+        observed_graph = (parallel_word_graphics(lines) or parallel_coil_graphics(lines)
+                          or serial_bool_word_graphics(lines) or or_reset_graphics(lines))
     native_end = any(line.split(maxsplit=1)[0] in ENDS for line in lines)
     if native_end and (rung_node.attrib or graph.attrib):
         fail("unknown native END graph attributes")
@@ -344,7 +361,7 @@ def check_graph(rung_node, lines, program=None, level_token=None):
             column = int(e.findtext("Column", "-1"))
         except ValueError:
             fail("invalid Ladder coordinates")
-        if row not in (0, 1):
+        if row not in (0, 1) and observed_graph is None:
             fail("parallel/multi-row Ladder is outside the supported import subset")
         if native_end and row != 0:
             fail("unverified native END graph row; observed bindings use row zero")
@@ -360,6 +377,9 @@ def check_graph(rung_node, lines, program=None, level_token=None):
                 fail("unexpected Ladder expression field")
         if typ in ("Comparison", "Operation"):
             arg = numeric_graph(typ, arg)
+        if observed_graph is not None:
+            actual.append((typ, arg, row, column, e.findtext("ChosenConnection", "")))
+            continue
         expected_connection = "Left" if typ in LEFT_ONLY else "Left, Right"
         observed_operation_connection = (
             typ == "Operation"
@@ -373,6 +393,14 @@ def check_graph(rung_node, lines, program=None, level_token=None):
         ):
             fail("unsupported Ladder connections")
         actual.append((typ, arg, column))
+    if observed_graph is not None:
+        expected = [
+            (typ, numeric_graph(typ, arg) if typ in ("Comparison", "Operation") else arg, row, col, connection)
+            for typ, arg, row, col, connection in observed_graph
+        ]
+        if Counter(actual) != Counter(expected):
+            fail("IL and Ladder graphics do not agree for native guarded rung")
+        return
     if len(rows) != 1:
         fail("mixed Ladder rows are outside the supported series subset")
     timer_columns = [col for typ, _, col in actual if typ == "Timer"]
@@ -395,7 +423,7 @@ def check_graph(rung_node, lines, program=None, level_token=None):
             lines, timer_columns[0] if timer_columns else 3, comm_contact_column
         )
     ]
-    if sorted(actual) != sorted(expected):
+    if Counter(actual) != Counter(expected):
         fail("IL and Ladder graphics do not agree")
 
 
@@ -487,6 +515,8 @@ class _ProjectTemplate:
 
 def read_template(path):
     """Validate one snapshot for hardware selection and project export."""
+    if isinstance(path, _ProjectTemplate):
+        return path
     path = Path(path).resolve()
     root = parse(path)
     configuration(root, _check_unique=False)
@@ -823,7 +853,7 @@ def _leaf_graphics(lines):
         return register_graphics(body)
     # END variants remain native returns in this context. Other logic has been
     # normalized with the same supported serializers as Master, without inlining.
-    return [
+    return or_mask_graphics(body) or [
         (t, a, 0, c, "Left" if t in LEFT_ONLY else "Left, Right")
         for t, a, c in graphics(lines)
     ]
@@ -874,15 +904,76 @@ def _write_rung_body(rung, lines, items, explicit_descriptors=False):
         element(instruction, "Comment", "")
 
 
-def write_project(program, template, destination):
-    """Write and return the program reimported from the validated candidate."""
+def _append_rung_source(rows, rung, origins):
+    distinct = []
+    for origin in origins:
+        locations = [origin, *origin.get("coalesced_origins", ()), *origin.get("instruction_origins", ())]
+        for location in locations:
+            concrete = {key: location[key] for key in ("file", "line", "column", "generated") if key in location}
+            if concrete and concrete not in distinct:
+                distinct.append(concrete)
+    rows.append({"rung": len(rows), "name": rung.findtext("Name"), "label": rung.findtext("Label"),
+                 "origins": distinct})
+
+
+SMBP_OPTIMIZATIONS = ("scan", "memory")
+_PROJECT_MEMORY_BIT = re.compile(r"%M([0-9]{1,4})(?::([0-9]{1,2}))?\b")
+_PROJECT_MEMORY_WORD = re.compile(r"%M([WDF])([0-9]{1,4})\b")
+
+
+def _retained_template_bits(root):
+    """Pin direct M cells in the XML sections retained by the exporter."""
+    bits = set()
+    for node in root.iter():
+        for value in (node.text, *node.attrib.values()):
+            if value:
+                for match in _PROJECT_MEMORY_BIT.finditer(value):
+                    first, count = int(match[1]), int(match[2] or 1)
+                    bits.update(range(first, first + count))
+    return bits
+
+
+def _retained_template_words(root):
+    words = set()
+    for node in root.iter():
+        for value in (node.text, *node.attrib.values()):
+            for match in _PROJECT_MEMORY_WORD.finditer(value or ""):
+                first = int(match[2])
+                words.update(range(first, first + (1 if match[1] == "W" else 2)))
+    return words
+
+
+def _isolated_word_compaction_profile(root):
+    # A bus slave can write public MWs between the original snapshot and
+    # the delayed publication. Require a serial master and disabled network
+    # access before proving the replacement against an isolated MAST image.
+    hardware = root.find("HardwareConfiguration/Plc")
+    if hardware.findtext("SerialLineConfiguration/Addressing") != "MasterAddressing":
+        return False
+    network = hardware.find("Cpu/EthernetConfiguration")
+    return network is not None and all(network.findtext(path, "false").lower() == "false" for path in (
+        "ProgrammingProtocolEnabled", "ModbusServerEnabled", "EthernetIpAdapterEnabled",
+        "ModbusTcpSlave/ModbusServerEnabled", "EthernetIpEntity/EthernetIpEnabled",
+    ))
+
+
+def write_project(program, template, destination, *, source_mapping=None, optimize_scan_dispatch=False,
+                  optimization=None):
+    """Write and reimport a candidate, optionally recording its physical rung origins."""
+    if source_mapping is not None and type(source_mapping) is not dict:
+        fail("source mapping output must be a dictionary")
+    if optimization is not None and optimization not in SMBP_OPTIMIZATIONS:
+        fail("unsupported SMBP optimization: " + str(optimization))
     validate(program)
     cfg = boolean_config(program)
     if cfg.word_objects:
         fail("Boolean IO word image SMBP binding belongs to active module configuration; no synthetic hardware is emitted")
     if has_indexed_bits(program):
         fail("indexed-bit functional-level mapping is unverified for SMBP")
-    from .ladder_lowering import normalize
+    from .ladder_lowering import (
+        NATIVE_LOWERING_PROOFS, lower_legacy_inline_operations, lower_proved_phase_dispatch,
+        lower_proved_xor_timer, normalize, prepare_native_program,
+    )
 
     if isinstance(template, _ProjectTemplate):
         root = copy.deepcopy(template.root)
@@ -899,7 +990,17 @@ def write_project(program, template, destination):
     _sr_export_profile(program, root, sw)
     validate_timer_profile(program, root.findtext("ManagementLevel"))
     validate_boolean_profile(program, root.findtext("ManagementLevel"))
-    program = normalize(program)
+    level = root.findtext("ManagementLevel")
+    owned_bits = program._compiler_owned_bits
+    owned_words, reserved_words = program._compiler_owned_words, program._compiler_reserved_words
+    program = normalize(prepare_native_program(program, level))
+    pre_dispatch = program
+    if optimize_scan_dispatch or optimization is not None:
+        program = lower_proved_phase_dispatch(program, level)
+    legacy = lower_legacy_inline_operations(program, level)
+    if legacy is not program:
+        validate(legacy)
+        program = legacy
     first_section = section_base(sw.find("Pous"))
     check_template_channels(root, program.communications)
     from .scalar_constants import write_configs as write_constants
@@ -932,22 +1033,54 @@ def write_project(program, template, destination):
         old = sw.find(name)
         if old is not None:
             sw.remove(old)
+    # Preserve the explicit dispatch-only API for callers that measure that pass.
+    if owned_bits and (optimization is not None or not optimize_scan_dispatch):
+        from .native_bit_compaction import lower_proved_bit_compaction, lower_proved_edge_scan
+
+        owned_bits = owned_bits - _retained_template_bits(root)
+        lower = lower_proved_bit_compaction if optimization == "memory" else lower_proved_edge_scan
+        program = lower(program, level, owned_bits=owned_bits)
+        if optimization == "memory" and owned_words and _isolated_word_compaction_profile(root):
+            from .native_word_compaction import NATIVE_WORD_COMPACTION_PROOFS, lower_proved_word_compaction
+
+            pinned_words = _retained_template_words(root)
+            baseline = lower_proved_edge_scan(pre_dispatch, level, owned_bits=owned_bits)
+            trial = lower_proved_word_compaction(baseline, level, owned_bits=owned_bits,
+                                                owned_words=owned_words - pinned_words,
+                                                reserved_words=reserved_words | pinned_words)
+            if trial is not baseline and (checks := trial.metadata.get(NATIVE_WORD_COMPACTION_PROOFS)):
+                if "reservation_after" in checks:
+                    program = trial
+                else:
+                    program = copy.copy(program)
+                    program.metadata = {**program.metadata, NATIVE_WORD_COMPACTION_PROOFS: checks}
+        program = lower_proved_xor_timer(program, level, owned_bits=owned_bits)
     pous = element(sw, "Pous")
     pou = element(pous, "ProgramOrganizationUnits")
     element(pou, "Name", "Generated C++")
     element(pou, "SectionNumber", first_section)
     rungs = element(pou, "Rungs")
+    mapping = None
+    if source_mapping is not None:
+        mapping = {"format": "m200-cpp-smbp-source-map-v1",
+                   "master": {"section_number": first_section, "name": "Generated C++", "rungs": []},
+                   "subroutines": {}}
+    master_origins = program.metadata.get("rung_origins", [])
     for i, lines, full_communication, consumed in communication_serialized_rungs(
         program, root
     ):
         r = element(rungs, "RungEntity")
         _, body = split_label(lines)
+        serial_operations = (
+            is_serial_word_increment(body) or is_serial_timer_value_move(body) or is_serial_packed_clear(body)
+            or is_serial_output_timer_move(body)
+        )
         items = (
             full_communication_graphics(full_communication)
             if full_communication is not None
             else subroutine_call_graphics(body)
             if program.subroutines and call_target(body) is not None
-            else timer_graphics(body)
+            else (xor_timer_series(body, program.timers, level) or timer_graphics(body))
             if body[0].startswith("BLK %TM")
             else sequence_graphics(body)
             if sequence_block(body)
@@ -955,8 +1088,9 @@ def write_project(program, template, destination):
             if body[0].startswith("BLK %C")
             else register_graphics(body)
             if re.fullmatch(r"BLK %R[0-9]+", body[0])
-            else [
-                (t, a, 0, c, "Left" if t in LEFT_ONLY else "Left, Right")
+            else parallel_word_graphics(lines) or parallel_coil_graphics(lines) or serial_bool_word_graphics(lines)
+            or or_mask_graphics(lines) or or_reset_graphics(lines) or [
+                (t, a, 0, c, "Left" if t in LEFT_ONLY and not serial_operations else "Left, Right")
                 for t, a, c in graphics(lines)
             ]
         )
@@ -967,7 +1101,7 @@ def write_project(program, template, destination):
             full_communication is not None
             or (bool(program.subroutines) and call_target(body) is not None),
         )
-        origin = program.metadata.get("rung_origins", [])
+        origins = master_origins[i:i + consumed] if master_origins else [{}] * consumed
         source = "; ".join(
             "%s:%s:%s"
             % (
@@ -975,16 +1109,15 @@ def write_project(program, template, destination):
                 location.get("line", ""),
                 location.get("column", ""),
             )
-            for location in (
-                origin[j] if j < len(origin) else {} for j in range(i, i + consumed)
+            for rung_origin in origins
+            for location in rung_origin.get(
+                "coalesced_origins", rung_origin.get("instruction_origins", [None, rung_origin])[1:],
             )
         )
         element(r, "Name", "cpp_%04d" % i)
         comment = (
             full_communication_source_human_comment(program, full_communication)
-            + full_communication_origin_comment(
-                [origin[j] if j < len(origin) else {} for j in range(i, i + consumed)]
-            )
+            + full_communication_origin_comment(origins)
             if full_communication is not None and consumed == 5
             else source + " | Generated logic; official validation pending"
         )
@@ -992,11 +1125,16 @@ def write_project(program, template, destination):
         label, _ = split_label(lines)
         element(r, "Label", label or "")
         element(r, "IsLadderSelected", "true")
+        if mapping is not None:
+            _append_rung_source(mapping["master"]["rungs"], r, origins)
     if program.subroutines:
         wrappers = {}
-        for number, definition in program.subroutines.items():
+        for number, definition in sorted(program.subroutines.items()):
             nodes = []
             view = context_view(program, definition)
+            if mapping is not None:
+                mapping["subroutines"][str(number)] = {"section_number": definition.section_number,
+                                                        "name": definition.name, "rungs": []}
             for i, lines, full_communication, consumed in communication_serialized_rungs(view, root):
                 node = ET.Element("RungEntity")
                 label, body = split_label(lines)
@@ -1032,6 +1170,8 @@ def write_project(program, template, destination):
                 element(node, "Label", label or "")
                 element(node, "IsLadderSelected", "true")
                 nodes.append(node)
+                if mapping is not None:
+                    _append_rung_source(mapping["subroutines"][str(number)]["rungs"], node, origins)
             wrappers[number] = Subroutine(
                 number, definition.name, definition.section_number, tuple(nodes)
             )
@@ -1097,14 +1237,19 @@ def write_project(program, template, destination):
     if destination.resolve() == template.path:
         fail("output must differ from the template")
     ET.indent(root, space="  ")
+    serialized = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    expected_sha256 = hashlib.sha256(serialized).hexdigest()
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(
         prefix=".m200-candidate-", dir=str(destination.parent)
     ) as temporary:
         candidate = Path(temporary) / "candidate.smbp"
-        candidate.write_bytes(ET.tostring(root, encoding="utf-8", xml_declaration=True))
+        if candidate.write_bytes(serialized) != len(serialized):
+            raise OSError(f"short write for SMBP {destination.name}")
         # Internal validation precedes replacement; never vendor acceptance.
         loaded = load_project(candidate)
+        if loaded.metadata["project_sha256"] != expected_sha256:
+            fail(f"SMBP serialization hash mismatch for {destination.name}")
         if (
             loaded.rungs != program.rungs
             or loaded.communications != program.communications
@@ -1121,4 +1266,9 @@ def write_project(program, template, destination):
         ):
             fail("internal XML round trip changed program/configuration")
         os.replace(candidate, destination)
+    if source_mapping is not None:
+        source_mapping.update(mapping)
+    for family in (*NATIVE_LOWERING_PROOFS, NATIVE_SUBROUTINE_PROOFS):
+        if family in program.metadata:
+            loaded.metadata[family] = program.metadata[family]
     return loaded

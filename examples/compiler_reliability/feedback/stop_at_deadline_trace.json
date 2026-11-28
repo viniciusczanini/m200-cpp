@@ -1,0 +1,77 @@
+[
+  {
+    "inputs": {},
+    "dt_ms": 0
+  },
+  {
+    "inputs": {
+      "0": true
+    },
+    "dt_ms": 49
+  },
+  {
+    "inputs": {
+      "0": true
+    },
+    "dt_ms": 1
+  },
+  {
+    "inputs": {
+      "0": true
+    },
+    "dt_ms": 300,
+    "timer_event": "stop"
+  },
+  {
+    "inputs": {
+      "0": true
+    },
+    "dt_ms": 1,
+    "timer_event": "run"
+  },
+  {
+    "inputs": {
+      "0": true
+    },
+    "dt_ms": 50
+  },
+  {
+    "inputs": {},
+    "dt_ms": 0
+  },
+  {
+    "inputs": {
+      "0": true
+    },
+    "dt_ms": 50
+  },
+  {
+    "inputs": {
+      "0": true
+    },
+    "dt_ms": 1
+  },
+  {
+    "inputs": {
+      "0": true,
+      "2": true
+    },
+    "dt_ms": 0
+  },
+  {
+    "inputs": {
+      "0": true
+    },
+    "dt_ms": 0
+  },
+  {
+    "inputs": {},
+    "dt_ms": 0
+  },
+  {
+    "inputs": {
+      "0": true
+    },
+    "dt_ms": 0
+  }
+]

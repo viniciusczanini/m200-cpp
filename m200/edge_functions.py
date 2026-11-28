@@ -4,6 +4,8 @@ import re
 from .model import fail
 
 API = {"plc::rising": "RISING", "plc::falling": "FALLING"}
+NATIVE_EDGE_PROOFS = "native_expression_edge_translation_validation"
+NATIVE_SUBROUTINE_PROOFS = "native_subroutine_translation_validation"
 
 
 def parse(op):

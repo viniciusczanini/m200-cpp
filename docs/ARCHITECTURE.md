@@ -79,9 +79,9 @@ Invalid literals, impossible addresses, and invalid shift counts fail. Integer S
 - `system(18)` reads sticky arithmetic error/overflow; `clear_arithmetic_error()` clears it.
 - ADD/SUB/MUL/ABS and minimum-value divided/remainder by `-1` use modular result bits with S18. Apart from documented corroborating cases, the exact overflow results remain a local policy awaiting physical tests.
 - Literal operations are still emitted when necessary to preserve flag effects. Guards, snapshots, and loops preserve when an operation executes.
-- Integer division by zero and negative square root set S18 and stop the local model instead of inventing undefined result bits. General recovery from indeterminate results, REAL `%SW17`, and remaining arithmetic errors are incomplete.
+- Integer division by zero and negative square root set S18 and produce an indeterminate value in the IL model. An observation such as a contact or comparison fails until the affected data is repaired. Native C++ functions that return a primitive can trap at the operation itself. The [numeric guide](NUMERIC.md) describes the destination and copy APIs for testing recovery.
 
-Stopping the local model is not a claim that the controller stops the same way. Native algorithms that handle these errors remain part of the parity goal. EXPT and DEG/RAD remain refused pending adequate semantic evidence.
+Physical controller behavior remains to be measured for these errors. Native algorithms that handle these errors remain part of the parity goal. EXPT and DEG/RAD remain refused pending adequate semantic evidence.
 
 The conversion subset includes native BTI/ITB (`bcd_to_int`, `bcd_to_dint`, `int_to_bcd`, `dint_to_bcd`), CONCATW (`concat_words`), and DWORD (`int_to_dint`). BCD represents four/eight unsigned decimal digits in signed carriers: a high nibble of 8 or 9 does not make the packed decimal negative. Valid conversions preserve prior S17/S18. Invalid BCD sets S18 and stops before writing a fabricated result. CONCATW receives the low word first, then the high word. DWORD uses sign extension locally; negative operands still need physical confirmation.
 

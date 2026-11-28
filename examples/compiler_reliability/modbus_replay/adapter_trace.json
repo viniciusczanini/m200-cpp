@@ -1,0 +1,23 @@
+[
+  {"dt_ms": 10, "inputs": {}},
+  {"dt_ms": 10, "inputs": {"0": true}},
+  {"dt_ms": 5, "inputs": {"0": true, "1": true, "2": true}},
+  {"dt_ms": 83, "inputs": {"0": true, "1": true}},
+  {"dt_ms": 1, "inputs": {"0": true, "1": true}},
+  {"dt_ms": 1, "inputs": {"0": true, "1": true}},
+  {"dt_ms": 5, "inputs": {}},
+  {"dt_ms": 65, "inputs": {"0": true}},
+  {"dt_ms": 34, "inputs": {"0": true}},
+  {"dt_ms": 1, "inputs": {"0": true}},
+  {"dt_ms": 5, "inputs": {"0": true}},
+  {"dt_ms": 5, "inputs": {"0": true}},
+  {"dt_ms": 5, "inputs": {}},
+  {"dt_ms": 10, "inputs": {"0": true}},
+  {"dt_ms": 9, "inputs": {"0": true}},
+  {"dt_ms": 1, "inputs": {"0": true}},
+  {"dt_ms": 5, "inputs": {}},
+  {"dt_ms": 100, "inputs": {"0": true}},
+  {"dt_ms": 1, "inputs": {"0": true}, "timer_event": "stop"},
+  {"dt_ms": 14, "inputs": {"0": true}, "timer_event": "run"},
+  {"dt_ms": 0, "inputs": {}}
+]

@@ -1,0 +1,23 @@
+[
+  {"label": "initial-idle", "mask": 0, "words": {"100": 0, "101": 0, "103": 17, "110": 0}},
+  {"label": "serial-initial-adapter-token-one", "mask": 1, "words": {"100": 0, "101": 0, "103": 17, "110": 0}},
+  {"label": "replace-adapter-change-selector-and-issue-ethernet-token-one", "mask": 9, "words": {"100": 0, "101": 0, "103": 18, "110": 0}},
+  {"label": "token-one-ethernet-reply-cannot-complete-serial", "mask": 17, "words": {"100": 0, "101": 0, "103": 18, "110": 22136}},
+  {"label": "serial-still-busy-at-98ms", "mask": 17, "words": {"100": 0, "101": 0, "103": 18, "110": 22136}},
+  {"label": "initial-adapter-reply-accepted-at-99ms", "mask": 18, "words": {"100": 4660, "101": 0, "103": 18, "110": 22136}},
+  {"label": "release-both", "mask": 0, "words": {"100": 4660, "101": 0, "103": 18, "110": 22136}},
+  {"label": "replacement-uses-new-selector", "mask": 1, "words": {"100": 4660, "101": 0, "103": 18, "110": 22136}},
+  {"label": "retired-initial-adapter-duplicate", "mask": 1, "words": {"100": 4660, "101": 0, "103": 18, "110": 22136}},
+  {"label": "replacement-busy-at-99ms", "mask": 1, "words": {"100": 4660, "101": 0, "103": 18, "110": 22136}},
+  {"label": "exact-deadline-replacement-reply-discarded", "mask": 4, "words": {"100": 4660, "101": 1, "103": 18, "110": 22136}},
+  {"label": "held-execute-does-not-retry", "mask": 4, "words": {"100": 4660, "101": 1, "103": 18, "110": 22136}},
+  {"label": "release-after-timeout", "mask": 0, "words": {"100": 4660, "101": 0, "103": 18, "110": 22136}},
+  {"label": "recover-on-fresh-edge", "mask": 1, "words": {"100": 4660, "101": 0, "103": 18, "110": 22136}},
+  {"label": "retired-replacement-duplicate-does-not-complete-recovery", "mask": 1, "words": {"100": 4660, "101": 0, "103": 18, "110": 22136}},
+  {"label": "fresh-recovery-reply", "mask": 2, "words": {"100": -21555, "101": 0, "103": 18, "110": 22136}},
+  {"label": "release-after-recovery", "mask": 0, "words": {"100": -21555, "101": 0, "103": 18, "110": 22136}},
+  {"label": "new-request-before-stop", "mask": 1, "words": {"100": -21555, "101": 0, "103": 18, "110": 22136}},
+  {"label": "stop-holds-image-and-retires-reply-due-at-deadline", "mask": 1, "words": {"100": -21555, "101": 0, "103": 18, "110": 22136}},
+  {"label": "run-held-command-cannot-reissue", "mask": 0, "words": {"100": -21555, "101": 0, "103": 18, "110": 22136}},
+  {"label": "release-after-run", "mask": 0, "words": {"100": -21555, "101": 0, "103": 18, "110": 22136}}
+]

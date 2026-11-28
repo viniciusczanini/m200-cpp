@@ -1,0 +1,20 @@
+[
+  {"label": "ordinary-initial-scan", "mask": 0, "words": {"100": 0, "102": 0, "103": 0, "104": 0}, "modbus_events": []},
+  {"label": "first-command-qualifies", "mask": 0, "words": {"100": 0, "102": 0, "103": 0, "104": 0}, "modbus_events": []},
+  {"label": "first-request-starts", "mask": 10, "words": {"100": 0, "102": 3, "103": 0, "104": 0}, "modbus_events": []},
+  {"label": "first-reply-stored", "mask": 12, "words": {"100": 4660, "102": 3, "103": 0, "104": 0}, "modbus_events": [{"transaction": 1, "action": "reply delivered", "reply": 1}]},
+  {"label": "release-first-command", "mask": 0, "words": {"100": 4660, "102": 0, "103": 0, "104": 0}, "modbus_events": []},
+  {"label": "second-command-qualifies", "mask": 0, "words": {"100": 4660, "102": 0, "103": 0, "104": 0}, "modbus_events": []},
+  {"label": "second-request-starts", "mask": 10, "words": {"100": 4660, "102": 3, "103": 0, "104": 0}, "modbus_events": []},
+  {"label": "one-ms-before-outage", "mask": 10, "words": {"100": 4660, "102": 3, "103": 0, "104": 0}, "modbus_events": []},
+  {"label": "power-off-with-reply-at-deadline", "mask": 10, "words": {"100": 4660, "102": 3, "103": 0, "104": 0}, "modbus_events": [{"transaction": 2, "action": "cancel"}]},
+  {"label": "retained-return-overrides-held-ack", "mask": 17, "words": {"100": 4660, "102": 0, "103": 1, "104": 1}, "modbus_events": []},
+  {"label": "warm-pulse-consumed-at-same-time", "mask": 16, "words": {"100": 4660, "102": 0, "103": 1, "104": 1}, "modbus_events": []},
+  {"label": "held-ack-does-not-clear-on-start-release", "mask": 16, "words": {"100": 4660, "102": 0, "103": 1, "104": 1}, "modbus_events": []},
+  {"label": "operator-releases-ack", "mask": 16, "words": {"100": 4660, "102": 0, "103": 1, "104": 1}, "modbus_events": []},
+  {"label": "fresh-neutral-ack-clears-lock", "mask": 0, "words": {"100": 4660, "102": 0, "103": 0, "104": 1}, "modbus_events": []},
+  {"label": "fresh-start-requalifies-after-return", "mask": 0, "words": {"100": 4660, "102": 0, "103": 0, "104": 1}, "modbus_events": []},
+  {"label": "retry-starts", "mask": 10, "words": {"100": 4660, "102": 3, "103": 0, "104": 1}, "modbus_events": []},
+  {"label": "retired-duplicate-cannot-complete-retry", "mask": 10, "words": {"100": 4660, "102": 3, "103": 0, "104": 1}, "modbus_events": []},
+  {"label": "retry-fresh-reply", "mask": 12, "words": {"100": -21555, "102": 3, "103": 0, "104": 1}, "modbus_events": [{"transaction": 3, "action": "reply delivered", "reply": 1}]}
+]

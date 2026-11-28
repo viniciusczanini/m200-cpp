@@ -1,0 +1,104 @@
+[
+  {
+    "label": "stage-first-command",
+    "mask": 0, "words": {"100": -32767, "101": 0, "102": 0, "103": 0, "104": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "start-first-write",
+    "mask": 4, "words": {"100": -32767, "101": 0, "102": 0, "103": 0, "104": -32767},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "stage-second-command-while-first-write-is-busy",
+    "mask": 4, "words": {"100": -16382, "101": 0, "102": 0, "103": 0, "104": -32767},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "first-write-pending-at-98ms",
+    "mask": 4, "words": {"100": -16382, "101": 0, "102": 0, "103": 0, "104": -32767},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "valid-echo-publishes-launched-value-at-99ms",
+    "mask": 2147549195, "words": {"100": -16382, "101": 0, "102": 0, "103": 0, "104": -32767},
+    "modbus_starts": [], "modbus_events": [{"transaction": 1, "action": "reply delivered", "reply": 1}],
+    "modbus_discards": []
+  },
+  {
+    "label": "release-keeps-confirmed-image",
+    "mask": 2147549187, "words": {"100": -16382, "101": 0, "102": 0, "103": 0, "104": -32767},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "start-second-write",
+    "mask": 2147549191, "words": {"100": -16382, "101": 0, "102": 0, "103": 0, "104": -16382},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "stage-third-command-while-second-write-is-busy",
+    "mask": 2147549191, "words": {"100": 16389, "101": 0, "102": 0, "103": 0, "104": -16382},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "second-write-pending-at-98ms",
+    "mask": 2147549191, "words": {"100": 16389, "101": 0, "102": 0, "103": 0, "104": -16382},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "wrong-echo-matches-staging-at-99ms",
+    "mask": 16, "words": {"100": 16389, "101": 0, "102": 2, "103": 0, "104": -16382},
+    "modbus_starts": [], "modbus_events": [{"transaction": 2, "action": "reply delivered", "reply": 1}, {"transaction": 2, "action": "cancel"}],
+    "modbus_discards": []
+  },
+  {
+    "label": "held-start-keeps-error-without-retry",
+    "mask": 16, "words": {"100": 16389, "101": 0, "102": 2, "103": 0, "104": -16382},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "release-after-invalid-echo",
+    "mask": 0, "words": {"100": 16389, "101": 0, "102": 0, "103": 0, "104": -16382},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "retry-at-the-same-clock",
+    "mask": 4, "words": {"100": 16389, "101": 0, "102": 0, "103": 0, "104": 16389},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "identical-retired-echo-keeps-retry-busy",
+    "mask": 4, "words": {"100": 16389, "101": 0, "102": 0, "103": 0, "104": 16389},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": [{"transaction": 2, "reply": 2, "reason": "retired"}]
+  },
+  {
+    "label": "retry-still-pending-at-98ms",
+    "mask": 4, "words": {"100": 16389, "101": 0, "102": 0, "103": 0, "104": 16389},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "fresh-echo-restores-expansion-at-99ms",
+    "mask": 1074069513, "words": {"100": 16389, "101": 0, "102": 0, "103": 0, "104": 16389},
+    "modbus_starts": [], "modbus_events": [{"transaction": 3, "action": "reply delivered", "reply": 1}],
+    "modbus_discards": []
+  },
+  {
+    "label": "release-keeps-restored-expansion",
+    "mask": 1074069505, "words": {"100": 16389, "101": 0, "102": 0, "103": 0, "104": 16389},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  }
+]

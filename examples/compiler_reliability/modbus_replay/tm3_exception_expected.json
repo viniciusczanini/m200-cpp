@@ -1,0 +1,21 @@
+[
+  {"label": "idle-without-reply", "mask": 0, "words": {"100": 0, "101": 0, "102": 0, "103": 0}, "modbus_starts": [], "modbus_events": [], "modbus_discards": []},
+  {"label": "initial-start", "mask": 4, "words": {"100": 0, "101": 0, "102": 0, "103": 0}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [], "modbus_discards": []},
+  {"label": "confirmed-image", "mask": 2147549195, "words": {"100": -32767, "101": 0, "102": 0, "103": 0}, "modbus_starts": [], "modbus_events": [{"transaction": 1, "action": "reply delivered", "reply": 1}], "modbus_discards": []},
+  {"label": "initial-release", "mask": 2147549187, "words": {"100": -32767, "101": 0, "102": 0, "103": 0}, "modbus_starts": [], "modbus_events": [], "modbus_discards": []},
+  {"label": "busy-exception-start", "mask": 2147549191, "words": {"100": -32767, "101": 0, "102": 0, "103": 0}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [], "modbus_discards": []},
+  {"label": "busy-exception-pending-at-98ms", "mask": 2147549191, "words": {"100": -32767, "101": 0, "102": 0, "103": 0}, "modbus_starts": [], "modbus_events": [], "modbus_discards": []},
+  {"label": "matched-busy-exception-at-99ms", "mask": 2147549235, "words": {"100": -32767, "101": 254, "102": 6, "103": 0}, "modbus_starts": [], "modbus_events": [{"transaction": 2, "action": "reply delivered", "reply": 1}, {"transaction": 2, "action": "cancel"}], "modbus_discards": []},
+  {"label": "release-clears-exception-status", "mask": 2147549187, "words": {"100": -32767, "101": 0, "102": 0, "103": 0}, "modbus_starts": [], "modbus_events": [], "modbus_discards": []},
+  {"label": "mismatched-exception-start", "mask": 2147549191, "words": {"100": -32767, "101": 0, "102": 0, "103": 0}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [], "modbus_discards": []},
+  {"label": "mismatched-exception-pending-at-98ms", "mask": 2147549191, "words": {"100": -32767, "101": 0, "102": 0, "103": 0}, "modbus_starts": [], "modbus_events": [], "modbus_discards": []},
+  {"label": "wrong-function-at-99ms-with-ack", "mask": 80, "words": {"100": -32767, "101": 0, "102": 2, "103": 0}, "modbus_starts": [], "modbus_events": [{"transaction": 3, "action": "reply delivered", "reply": 1}, {"transaction": 3, "action": "cancel"}], "modbus_discards": []},
+  {"label": "held-ack-cannot-clear-on-start-release", "mask": 64, "words": {"100": -32767, "101": 0, "102": 0, "103": 0}, "modbus_starts": [], "modbus_events": [], "modbus_discards": []},
+  {"label": "ack-release", "mask": 64, "words": {"100": -32767, "101": 0, "102": 0, "103": 0}, "modbus_starts": [], "modbus_events": [], "modbus_discards": []},
+  {"label": "fresh-idle-ack-keeps-expansion-clear", "mask": 0, "words": {"100": -32767, "101": 0, "102": 0, "103": 0}, "modbus_starts": [], "modbus_events": [], "modbus_discards": []},
+  {"label": "release-after-ack", "mask": 0, "words": {"100": -32767, "101": 0, "102": 0, "103": 0}, "modbus_starts": [], "modbus_events": [], "modbus_discards": []},
+  {"label": "recovery-start", "mask": 4, "words": {"100": -32767, "101": 0, "102": 0, "103": 0}, "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [], "modbus_discards": []},
+  {"label": "retired-reply-cannot-restore-expansion", "mask": 4, "words": {"100": -32767, "101": 0, "102": 0, "103": 0}, "modbus_starts": [], "modbus_events": [], "modbus_discards": [{"transaction": 3, "reply": 2, "reason": "retired"}]},
+  {"label": "valid-recovery-restores-image", "mask": 3221553163, "words": {"100": -16379, "101": 0, "102": 0, "103": 0}, "modbus_starts": [], "modbus_events": [{"transaction": 4, "action": "reply delivered", "reply": 1}], "modbus_discards": []},
+  {"label": "release-holds-confirmed-expansion", "mask": 3221553155, "words": {"100": -16379, "101": 0, "102": 0, "103": 0}, "modbus_starts": [], "modbus_events": [], "modbus_discards": []}
+]

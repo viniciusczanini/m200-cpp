@@ -1,0 +1,27 @@
+{
+  "source": "Official EcoStruxure Machine Expert Basic Ladder save in the local authorized Wine lab",
+  "date": "2026-11-28",
+  "target": "TM200CE40T",
+  "management_level": "FunctLevelMan21_0",
+  "bytes": 86709,
+  "sha256": "9192757739a26d0196ae8722c8cf4d0192843ce92169034dcc4381663a5c9da1",
+  "rung": [
+    "LD %I0.0",
+    "AND %I0.1",
+    "STN %Q0.0"
+  ],
+  "element": {
+    "type": "NegativeCoil",
+    "descriptor": "%Q0.0",
+    "row": 0,
+    "column": 10,
+    "connection": "Left"
+  },
+  "verified_output_truth_table": [
+    true,
+    true,
+    true,
+    false
+  ],
+  "scope": "One ordinary series rung with an inverse coil, exercised in the official simulator"
+}

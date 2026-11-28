@@ -1,9 +1,79 @@
 """Explicit test-owned host bindings; no real I/O and no expected-data access."""
 
+import json
 import os
 import shutil
 import subprocess
 import sys
+
+
+def retained_warm_start(*, engine, request, repo, work):
+    source = work / "case.cpp"
+    source.write_text(request["source"])
+    events = request["events"]
+    if engine == "vm":
+        sys.path.insert(0, str(repo))
+        from m200.frontend import compile_source
+        from m200.il import Machine
+
+        machine = Machine(compile_source(source), warm_start_model=True)
+        observations = []
+        for entry in events:
+            if entry.get("event") == "retained_power_return":
+                machine.retained_power_return()
+            elif "event" in entry:
+                machine.timer_event(entry["event"])
+            else:
+                outputs = machine.step(entry["scan"])
+                observations.append({"words_u16": machine.words[200:202], "bits": outputs[:3]})
+        return observations
+    if engine != "sdk":
+        raise ValueError("Unknown warm-start backend")
+
+    compiler = os.environ.get("M200_CLANG") or shutil.which("clang++")
+    if compiler is None:
+        raise AssertionError("clang++ is required for the warm-start host test")
+    actions = []
+    for entry in events:
+        if entry.get("event") == "retained_power_return":
+            actions.append("retained_power_return();")
+        elif "event" in entry:
+            event = entry["event"]
+            if event not in {"stop", "run", "power_off", "warm_restart", "cold_restart"}:
+                raise ValueError("Unknown warm-start timer event")
+            actions.append(f"timer_event(TimerEvent::{event});")
+        else:
+            inputs = entry["scan"]
+            if set(inputs) - {0}:
+                raise ValueError("The warm-start host test uses only I0.0")
+            actions.append(f"observe({int(bool(inputs.get(0)))});")
+    harness = work / "warm-host.cpp"
+    harness.write_text(
+        '#include <cstdio>\n#define PLC_NATIVE\n#include ' + json.dumps(str(source)) + '\n'
+        'using namespace plc::detail;\n'
+        'void observe(bool seed) {\n'
+        '    inputs[0] = seed;\n'
+        '    if (timer_running) { begin_scan(); scan(); complete_scan(); }\n'
+        '    timer_advance_time(10);\n'
+        '    std::printf("%u %u %d %d %d\\n", (unsigned)words[200], (unsigned)words[201],\n'
+        '                outputs[0], outputs[1], outputs[2]);\n'
+        '}\nint main() {\n    enable_warm_start_model();\n'
+        + "\n".join(actions) + "\n}\n"
+    )
+    binary = work / "warm-host"
+    compiled = subprocess.run(
+        [compiler, "-std=c++17", "-O0", "-I", str(repo / "sdk"), str(harness), "-o", str(binary)],
+        capture_output=True, text=True, timeout=60,
+    )
+    if compiled.returncode:
+        raise AssertionError("SDK warm-start host did not compile:\n" + compiled.stderr)
+    completed = subprocess.run([str(binary)], capture_output=True, text=True, timeout=10)
+    if completed.returncode:
+        raise AssertionError("SDK warm-start host failed:\n" + completed.stderr)
+    rows = [[int(value) for value in row.split()] for row in completed.stdout.splitlines()]
+    if len(rows) != sum("scan" in entry for entry in events) or any(len(row) != 5 for row in rows):
+        raise AssertionError("Unexpected SDK warm-start observation shape")
+    return [{"words_u16": row[:2], "bits": [bool(value) for value in row[2:]]} for row in rows]
 
 
 def timer_lifecycle(*, engine, request, repo, work):

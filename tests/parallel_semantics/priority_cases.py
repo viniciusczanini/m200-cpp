@@ -148,10 +148,38 @@ PENDING_CASES = [
          {"scenario":"word_bank_bit15_alias", "initial_words":{"%IW1.0":32768,"%QW1.0":1,"%IWS1.0":65535,"%QWS1.0":32767,"%SW114":32768,"%MW0":32768,"%KW0":32768},
           "reads":[15,0], "mutations":[{"bank":"%MW0","bit":15,"value":False}]},
          {"initial_bit15_bit0":{"%IW1.0":[True,False],"%QW1.0":[False,True],"%IWS1.0":[True,True],"%QWS1.0":[False,True],"%SW114":[True,False],"%MW0":[True,False],"%KW0":[True,False]},"mutated_MW0_u16":0}),
-    Case("G01_edge_cold_warm_stop_RUN_history_is_not_guessed", ("G01",), ("bool.ldr","bool.ldf","bool.expression_rising"), "G01_lifecycle",
-         "Warm restart with retained memory remains pending. Initialize Controller and ordinary STOP/RUN have simulator-backed regressions in test_expression_edges.py.",
-         {"scenario":"edge_lifecycle", "events":["cold_restart","run_input_true","stop","input_false_true_while_stopped","power_off","warm_restart","run_input_true"]},
-         None, oracle_status="pending_contract_or_native_oracle"),
+    Case("G01_retained_warm_return_pulses_s1_for_first_completed_scan", ("G01",), ("bool.ld", "bool.st"), "G01_lifecycle",
+         "Schneider FA374315 defines read-only %S1 through the first complete scan after backed power return. EIO0000002019.06 p34 documents persistent M/MW; the local host explicitly retains the image. Physical warm edge history remains unverified.",
+         {"source": r'''#include <plc.hpp>
+void scan() {
+    if (plc::input(0)) {
+        plc::write_word(200, 317);
+        plc::write_m(100, true);
+    }
+    if (plc::system(1)) {
+        plc::write_word(201, plc::add_i16(plc::read_word(201), 1));
+    }
+    plc::output(0, plc::system(1));
+    plc::output(1, plc::read_bit("%S1"));
+    plc::output(2, plc::read_m(100));
+}
+''', "events": [
+             {"scan": {0: True}},
+             {"event": "stop"}, {"scan": {}},
+             {"event": "run"}, {"scan": {}},
+             {"event": "warm_restart"}, {"scan": {}},
+             {"event": "power_off"}, {"scan": {}},
+             {"event": "retained_power_return"}, {"event": "stop"}, {"scan": {}},
+             {"event": "run"}, {"scan": {}}, {"scan": {}},
+             {"event": "power_off"}, {"event": "retained_power_return"}, {"scan": {}}, {"scan": {}},
+             {"event": "power_off"}, {"event": "retained_power_return"},
+             {"event": "power_off"}, {"event": "warm_restart"}, {"scan": {}},
+         ]},
+         [E(words=[317, count], bits=bits) for count, bits in (
+             (0, [0, 0, 1]), (0, [0, 0, 1]), (0, [0, 0, 1]), (0, [0, 0, 1]),
+             (0, [0, 0, 1]), (0, [0, 0, 1]), (1, [1, 1, 1]), (1, [0, 0, 1]),
+             (2, [1, 1, 1]), (2, [0, 0, 1]), (2, [0, 0, 1]),
+         )]),
     Case("G07_timer_power_outage_and_warm_resume_exclude_outage", ("G07",), ("fb.tm",), "G07_lifecycle",
          "G07 timer-only host event contract; outage time must not become enabled timer ticks.",
          {"scenario":"timer_only_lifecycle","timer":{"kind":"TON","index":0,"base_ms":10,"preset":3},

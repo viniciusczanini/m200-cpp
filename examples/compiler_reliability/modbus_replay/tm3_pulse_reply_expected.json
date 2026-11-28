@@ -1,0 +1,92 @@
+[
+  {
+    "label": "idle-with-permit",
+    "mask": 0, "words": {"100": 0, "101": 0, "102": 0, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "first-request-start",
+    "mask": 8, "words": {"100": 0, "101": 0, "102": 0, "103": 0},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "fresh-reply-starts-pulse",
+    "mask": 2147549271, "words": {"100": -32767, "101": 0, "102": -32767, "103": 0},
+    "modbus_starts": [], "modbus_events": [{"transaction": 1, "action": "reply delivered", "reply": 1}],
+    "modbus_discards": []
+  },
+  {
+    "label": "permit-lost-with-one-ms-left-in-pulse",
+    "mask": 20, "words": {"100": -32767, "101": 0, "102": -32767, "103": 2},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "permit-returns-at-expiry-with-retired-duplicate",
+    "mask": 16, "words": {"100": -32767, "101": 0, "102": -32767, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": [{"transaction": 1, "reply": 2, "reason": "retired"}]
+  },
+  {
+    "label": "release-start-clears-done",
+    "mask": 0, "words": {"100": -32767, "101": 0, "102": -32767, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "start-request-that-loses-its-reply",
+    "mask": 8, "words": {"100": -32767, "101": 0, "102": -32767, "103": 0},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "lost-reply-still-pending-at-99ms",
+    "mask": 8, "words": {"100": -32767, "101": 0, "102": -32767, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "no-reply-at-100ms-keeps-expansion-clear",
+    "mask": 32, "words": {"100": -32767, "101": 1, "102": -32767, "103": 0},
+    "modbus_starts": [], "modbus_events": [{"transaction": 2, "action": "cancel"}],
+    "modbus_discards": []
+  },
+  {
+    "label": "release-after-timeout",
+    "mask": 0, "words": {"100": -32767, "101": 0, "102": -32767, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "fresh-request-after-timeout",
+    "mask": 8, "words": {"100": -32767, "101": 0, "102": -32767, "103": 0},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "fresh-reply-publishes-second-pulse",
+    "mask": 3221356630, "words": {"100": -16382, "101": 0, "102": -16382, "103": 0},
+    "modbus_starts": [], "modbus_events": [{"transaction": 3, "action": "reply delivered", "reply": 1}],
+    "modbus_discards": []
+  },
+  {
+    "label": "second-pulse-active-at-29ms",
+    "mask": 3221356566, "words": {"100": -16382, "101": 0, "102": -16382, "103": 2},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "second-pulse-expired-at-30ms-with-done-held",
+    "mask": 16, "words": {"100": -16382, "101": 0, "102": -16382, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  },
+  {
+    "label": "release-keeps-expansion-clear",
+    "mask": 0, "words": {"100": -16382, "101": 0, "102": -16382, "103": 0},
+    "modbus_starts": [], "modbus_events": [],
+    "modbus_discards": []
+  }
+]

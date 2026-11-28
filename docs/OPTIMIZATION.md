@@ -1,5 +1,335 @@
 # Compiler optimization
 
+## Translation validation
+
+The compiler proves supported adjacent rewrites before changing the IL. The
+model compares output and memory images, ordered public writes and the first
+observable read fault. It covers direct contacts, signed 16-bit and 32-bit comparisons,
+adjacent literal word merging and removal of dead private Boolean stores
+when their reads have no effect. The direct numeric copy proof preserves
+overlapping MW/MD/MF cells, raw bits, per-bit indeterminate masks and their
+origins. For a double-word comparison, the proof checks both word cells in
+the executor's lower-then-upper order. It also checks that a short-circuit
+preserves an unread indeterminate value. The model checks signed 16-bit
+and 32-bit addition by a literal, subtraction with a literal on either
+side of a direct word operand, addition and subtraction between two direct
+operands of the same width, and division and remainder with direct or literal
+operands. The proof preserves
+sticky `%S18` and the order of explicit resets relative to overflow and
+reads. It preserves previously indeterminate operands, raw destination
+bits on division by zero and the first subsequent read of that result. Expensive
+symbolic divisors can exceed the proof budget and keep their original form.
+The model also preserves the order of timer-value refreshes. In isolated master scans,
+an aligned double word store is compared as two ordered word updates.
+A disproved candidate leaves the original rungs in place and records its
+concrete witness in the build report. The IL executor can reproduce the
+recorded initial state, first read fault, writes and exit image independently.
+
+```sh
+./m200c replay-proof output/machine/report.json \
+  --family numeric_copy_translation_validation --index 1
+```
+
+The command also accepts an individual counterexample object. It reports a
+mismatch if the recorded observations differ from execution. It accepts
+supported straight-line fragments and timer states with a reachable local
+history. Unsupported or abstract states are reported as errors. Unsupported
+numeric sources and indirect storage retain their original numeric copy sequence. Other
+optimizations still require their existing eligibility checks and separate
+evidence.
+
+Proofs can opt into terminal forward jumps within a single-entry fragment.
+Each rung receives the paths that can reach it. Branches schedule only the
+paths where the guard holds, and a fault stops only its own path. The proof
+compares the same image, ordered writes and first read fault through a join.
+Missing labels, backward or external jumps and unsupported effects remain
+outside this proof. The recorded scope lets `m200c replay-proof` reproduce
+the counterexample in the independent VM.
+[Alive2 bounded translation validation](https://pldi21.sigplan.org/details/pldi-2021-papers/5/Alive2-Bounded-Translation-Validation-for-LLVM)
+
+The Ladder comparison can also emit the proved phase-dispatch variant:
+
+```sh
+python3 examples/compiler_reliability/compare_ladder.py output/phase-dispatch --scan-dispatch
+```
+
+The exporter checks adjacent, exclusive comparisons of one direct WORD
+followed by a common TON. It appends three rungs, preserves the original
+source locations and compares ordered effects across the full span. Existing
+labels keep their destinations. The regular compiler emission retains its
+size and layout policy. The benchmark measures what the exporter actually
+serialized and accepts a benchmark failure report directly in
+`m200c replay-proof`. For example, select the
+`interlock/native_phase_dispatch_translation_validation` family if the report
+contains an interlock witness.
+
+Compact native expression edges relate the implicit `RISING` or `FALLING`
+history to its private Boolean cell. The proof compares the next history,
+the public coil write, and the first read fault. It covers either incoming
+history value, including the false value established by the shared RUN
+initialization. The exporter keeps the history-first lowering when the
+candidate fails or the proof is inconclusive. The SMBP build report includes
+`native_expression_edge_translation_validation` for Master and
+`native_subroutine_translation_validation/<SR>/<family>` for subroutines.
+Both paths can be selected with `m200c replay-proof --family`.
+
+A series comparison that would otherwise need a jump and a temporary can
+use the existing accumulator as a coil target. The exporter proves the
+new rung against the original contact, including the short-circuited path,
+both operands' read faults, and the final accumulator. It retains the
+jump-based lowering on a rejected or inconclusive proof. Proof results and
+counterexamples appear under `native_comparison_contact_translation_validation`
+in the generated project report.
+
+For a witness from call-aware allocation, use the full metadata path as the
+family, for example
+`subroutine_storage_translation_validation/0/native_public_or_mask_translation_validation`.
+Use `master` for the Master entry in that same group. If the report contains
+more than one family with witnesses, the command lists their selectable
+paths. `--index` selects a witness within its family.
+
+On a functional-level 21 SMBP, two consecutive rungs with the same three
+direct series contacts can share that predicate. The proof compares the
+first read fault, both coil writes in order, and the final image. It rejects
+fusion when a coil can change the next rung's predicate. The editor's saved
+reset-and-set layout takes five IL instructions instead of eight. The
+two-normal-coil form uses the saved accumulator and takes seven. A
+generated two-normal-coil project matched the local model across all eight
+input combinations in Machine Expert - Basic 1.4 build 484, including
+both outputs clearing after the common predicate became false. A
+single-contact reset-and-set pair stays on separate rungs because the
+editor's branch form takes five instructions instead of four. The resource
+counts describe decoded local instructions. [Schneider parallel-coil example](https://www.se.com/cz/cs/faqs/FA383792/)
+
+Before reusing temporary storage, the compiler checks the chosen physical
+cells against the scan and subroutine liveness constraints. An overlap
+with a live value makes the compiler retry with disjoint temporary ranges.
+The report records the virtual registers, physical cell and instruction
+that contradicted the candidate placement. Values live at the next scan's
+entry remain protected if a fault skips a later overwrite, including
+memory contacts sampled before the first rung. Dead-store removal and copy
+forwarding use the same entry constraint when discarding a previous value.
+Liveness accounts for partial writes through word aliases and for packed
+bit regions within aligned private arrays. A shift or rotate with a fully
+defined operand replaces the entire destination word. Carry and overflow
+resets leave that word analysis valid. If the operand can be indeterminate,
+the result can still expose the destination's previous backing bits and
+the allocator keeps them live. The placement check follows the
+translation-validation approach of checking the allocator's result after
+selection. [Rideau and Leroy, Validating Register Allocation and Spilling](https://xavierleroy.org/publi/validation-regalloc.pdf)
+
+Several updates of one compiler-owned persistent `i16` can drop their
+result temporaries together. The dataflow proof starts at the literal RUN
+initialization and checks the counter at each update, including scan exits
+after a fault. The local translation proof then compares the two-store form
+with the direct update for every signed value with a defined word mask.
+It preserves the sticky overflow flag and the ordered counter write. An
+indeterminate copy into the counter defeats the premise. Indexed word
+writes, opaque communication effects and possible memory-edge faults
+before RUN initialization are handled by the shared dataflow eligibility
+checks. The build report uses `owned_counter_translation_validation`.
+
+A preceding comparison can also establish that a public operand is defined
+on the path to an increment. The proof compares the complete bounded context,
+including the comparison and the guard of every write. A short-circuit path
+that can reach the increment without reading the operand keeps the temporary
+when an indeterminate result could preserve different backing bits. Both
+results are recorded under `contextual_numeric_copy_translation_validation`.
+
+In an isolated master scan, the same proof checks packed RUN resets against
+individual output reset coils. It compares the effective output bits and the
+ordered writes for both values of `%S13`, including initially indeterminate
+bits. A rejected or inconclusive packed reset retains the individual coils.
+
+Packing consecutive output writes also checks the physical bit placement.
+The selected moves must permute movable bit cells, and the resulting source
+addresses must match the packed span in order. An invalid placement records
+the conflicting coordinates and keeps the scalar writes.
+
+The compiler can shorten two mutually exclusive phase requests with a shared
+enable and a private phase word. It keeps the sampled edge predicates and
+proves the replacement throughout the surrounding rungs, including intervening
+timer and memory effects. If the second input can already be held when the
+first request fires, the original requests stay in place.
+
+Each applied copy fusion is counted by its proof family in the build report.
+The interlock's arming comparison and conditional reset can become a single
+series rung. The proof keeps the comparison first and includes the preceding
+definition of the conflict bit when needed. Without that definition, the
+shorter rung could skip a read of an indeterminate bit. The report retains
+that rejected candidate for replay.
+
+Boolean latch forwarding checks the accumulator and keeps any shared native
+load or instruction sequence in its original order. A private guard consumed
+by the next direct word operation can be removed when the proof preserves
+its short-circuit reads, the first fault and the guarded write. The merged
+rung retains the word action's source location. Register comparisons
+check the same sampled I/O value before writing the result. Allocation treats
+memory-edge operands as live at the next master scan's entry, including
+edges read in an SR. END, ENDC and ENDCN feed the next scan's entry state
+on their terminating paths. Writes behind a conditional END cannot erase
+the reaching definition on the terminating path.
+
+In an isolated MAST scan, a direct `LDR` or `LDF` on a sampled input can
+replace its private snapshot at a single series consumer. The proof compares
+the previous and current samples, the following contacts, and the terminal
+store. The consumer keeps the source location of the moved input contact.
+Alternate control-flow entries and expression edges retain their captures.
+[Schneider Electric Generic Functions Library, edge detection](https://www.se.com/be/en/download/document/EIO0000003289/)
+
+Two complementary Boolean branches can share one private result in
+straight-line Ladder. The first coil assigns it and the second conditionally
+sets it. A conditional set or reset can also absorb an inverted guard after
+the original predicate, preserving the evaluation order of potentially
+failing contacts. Both rewrites compare the result at normal and faulting
+exits. Straight-line captures can be forwarded from stable inputs or from a
+compiler-owned bit that stays unchanged from the capture through its last
+consumer. Writes before or after that interval do not prevent forwarding.
+Packed aliases, indexed storage and alternate entry paths retain the original
+form. Defined Boolean contacts can be evaluated before a separate numeric
+comparison when the proof preserves that comparison as the first potentially
+faulting read.
+
+A direct, statically configured TON can wire its Q pin to the sole
+following coil that consumes it. For two consecutive TONs with conditional
+coils writing compiler-owned state, the proof checks the same timer
+identities, update order, input levels, preset faults and visible state.
+A disabled TON clears Q. In particular, opposite contacts from the
+stable input image allow the first coil to move when the second timer
+cannot fault on its preset. The public writes and timer updates retain
+their relative order. An inconclusive or disproved candidate keeps both
+temporary Q copies.
+
+A signed word comparison can also drive a native Timer IN pin directly.
+The proof keeps that evaluation before the same timer update and rejects
+changes to its first fault or enable value.
+
+Complementary Boolean branches can emit one native series XOR when the
+contact shape was observed in the editor and the proof preserves operand
+evaluation and the first fault. If changing the contact evaluation order
+can change the result or diagnostic, the previous emission remains.
+
+A private union of two Boolean conditions can feed a common series mask
+and one coil in a native rung. The proof compares the early short-circuit
+reads and the final latch. The transformation discards only an intermediate
+without other readers. The graph comes from an
+[editor-saved fixture](../tests/fixtures/official_tm200ce40t_or_series_mask.smbp).
+
+For a reset/rearm latch, the compiler can replace a private blocked-state
+contact with a direct native OR reset and a separate series rearm condition.
+The bounded proof includes the earlier conflict definition and the effects
+between that definition and both coils. A stale or replaced conflict value
+can change rearm behavior, so it cannot justify the rewrite.
+
+A WORD equality can feed three parallel embedded input contacts and one
+literal WORD store in a native Ladder rung. The compiler can use this
+shape after eliminating a private negated-AND latch. The proof keeps the
+comparison first, including when an indeterminate word would fault and
+the input contacts would otherwise suppress the store.
+
+On entry to RUN, a bounded proof can remove an output reset that is
+overwritten on every path through a straight-line prefix. It compares
+the first-scan images with and without the generated reset. The first
+fault, source-authored writes and state at the end of that prefix must
+agree. The control-flow pass nominates first-write omissions for this
+proof, including a single unconditional output store. The report records
+those decisions in `initial_output_reset_elision_translation_validation`.
+An unsupported prefix or inconclusive comparison retains the reset.
+For example, complementary set/reset rungs can eliminate their
+generated reset. An intervening read of the old output image can require
+the reset to stay. A proved removal is applied only when the emitted reset
+prefix stays the same size or gets smaller. A full expansion clear, for
+example, stays packed if removing one channel would require 15 scalar coils.
+
+A raw i16 capture in a straight-line Master scan can be removed when every
+use is covered by a single bounded proof. The proof includes intervening
+word writes, overlapping double-word storage, timer input comparisons and
+the first read fault. The raw copy retains its source's indeterminate reason,
+so forwarding a dead private capture preserves that diagnostic.
+
+An i16 increment followed by a raw copy can share its guard on one native
+Master ladder rung, keeping both original word destinations and their
+ordered writes. The arithmetic flags, raw values and indeterminate masks
+are part of the proof. The native layout is pinned to an
+[editor-saved fixture](../tests/fixtures/official_tm200ce40t_serial_word_increment.smbp).
+The same proof can remove a private guard latch for the native series form
+with a direct normally open contact followed by a normally closed contact.
+The compiler can also eliminate the temporary entirely when nearby
+definitions establish that the arithmetic input is defined whenever
+the operation runs. The proof includes the intervening rungs and can
+include an earlier complete definition when a later conditional one
+does not cover all paths. The same elimination applies to a 32-bit addition
+and to a 16-bit or 32-bit subtraction with a literal on either side.
+
+For direct WORD and DWORD shifts and rotations, the proof also compares the
+ordered update of %S17. It models the last original bit removed at every
+admitted distance, including a full-width operation. A disabled guard or
+an indeterminate operand preserves the previous %S17. The latter also
+preserves the destination backing bits while marking them indeterminate.
+Consequently, the compiler removes a scratch-result copy only when the proof
+covers its backing value and both the word and flag effects. A dominating
+definition can prove the rewrite on every enabled path. A rejected candidate
+keeps its original sequence and can be replayed with `m200c replay-proof`.
+[Schneider Generic Functions Library Guide](https://www.se.com/th/en/download/document/EIO0000003289/)
+
+The checker also models WORD `AND`, `OR`, `XOR`, and `NOT` with direct
+storage and signed literals where admitted. It preserves the first
+indeterminate operand in source order, the raw destination backing,
+the validity mask, and the arithmetic flags. Even an AND with a zero mask
+can propagate an indeterminate WORD. Reordering operands can change the
+indeterminate origin. Two matching immediate masks under the same guard
+can share one operation when the dead intermediate and the public effects
+are proved equivalent. The `word_mask_translation_validation` report entry
+records this decision. Moving the final masked operation directly to its
+public destination also needs proof that changing the backing word cannot
+change an enabled result.
+[Schneider Generic Functions Library Guide](https://www.se.com/th/en/download/document/EIO0000003289/)
+
+Three adjacent unconditional writes from distinct timer values to distinct
+words can share a rung in an isolated master task. The proof compares every
+timer value visit and destination write in the original order. The source
+map records the three statement locations and the native rung comment lists
+them. The exact series layout comes from an
+[editor-saved fixture](../tests/fixtures/official_tm200ce40t_timer_value_series.smbp).
+The editor requires functional level 6.0 for an inline operation serialized
+as a Comparison block. On an older template the exporter proves and restores
+the separate rungs, including for the serial word increment and word selector.
+
+The native exporter lowers an i16 transfer from a one-bit M string to a
+guarded bit sample followed by a complete word assignment. The TM200CE40T
+simulator preserved the 15 high bits in a direct `%MW := %M:1` test.
+The lowering proof checks the full word write, short-circuit behavior and
+first read fault for the source operation's zero-extension semantics.
+Two complementary assignments of 1 and 0 on the same source line can
+share one rung with an inline word operation and a series NOT. The proof
+checks the complete word, its quality and the guarded write sequence
+against the two original rungs. The exact layout comes from an
+[editor-saved fixture](../tests/fixtures/official_tm200ce40t_serial_bool_word.smbp).
+
+For an embedded, byte-aligned input string shorter than 16 bits assigned
+to `%MW`, the exporter samples the contacts in address order and performs
+one complete destination write. The Machine Expert Basic 1.4 build 484
+simulator retained the high destination bits in direct partial transfers.
+Widths one and two select literal word stores. Wider partial transfers
+reuse a compiler-reserved, byte-aligned 16-bit carrier that is cleared
+before each sample. The proof checks zero extension, the conditional
+write and the first observable fault within its input-image model.
+Full-width input transfers keep the compact native instruction.
+
+Embedded input strings assigned to `%MD` use the same proof. A wide
+capture clears both halves of a private 32-bit carrier, samples the inputs
+in address order, and writes the complete double word once. Its proof and
+replay compare the two adjacent word cells, including their raw bits,
+definedness and write order. Local coverage includes the boundary at bit
+16 and the full 24-channel CPU input image.
+
+Consecutive false initializers for compiler-owned bits can use one
+`%S13` bit-string clear when the allocated range begins on a byte boundary.
+The proof covers every bit in the range and their write order.
+[Schneider Generic Functions Library Guide, Bit Strings Assignment](https://www.se.com/be/en/download/document/EIO0000003289/)
+
+## Historical benchmarks
+
 The compiler reduces Ladder overhead automatically while preserving source order and observable scan behavior. The comparison below uses the **same C++ file**, SHA256 `37e2386fe336e4ef411ad3eb7ee468c4800083708049b5d22c6b93bf1b17cb7d`, compiled by baseline `1bfd233` and the 703-test checkpoint `13cfb9e`. Its reflection/shift algorithm and real loops are unchanged.
 
 | Resource | Before | After |
@@ -86,7 +416,9 @@ In a separate C++ variant, replacing the 16 expansion writes with `plc::write_ou
 
 The packed variant opened in Machine Expert Basic 1.4 build 484 and ran in its
 TM200CE40T simulator with the first-slot expansion. The panel showed the 29
-effects and returned to the first state after **254.085 s** of host time.
-The capture matched 672 of the 674 expected states in order and contained two
-additional masks of undetermined cause. The full 674-state oracle matched in
-the 24,020 local scans. Physical timing remains unmeasured.
+effects and returned to the first state after **254.085 s** and **253.867 s**
+of host time in two runs. The captures matched 672 and 671 of the 674 expected
+states in order, with different states missing in each run. Together they
+covered all 674 expected states. The captures also contained two and one extra
+masks, respectively, of undetermined cause. The full 674-state oracle matched
+in the 24,020 local scans. Physical scan and cycle timing remain unmeasured.

@@ -2,7 +2,7 @@
 
 import re
 from .boolean_banks import BooleanConfig, word_bit, word_object, validate_operand
-from .model import OUTPUT_BANKS, address, output_index
+from .model import CompileError, OUTPUT_BANKS, address, output_index
 from .numeric import boolean
 
 DECLARATIONS = ("plc::BooleanContext", "plc::BooleanWord")
@@ -67,7 +67,10 @@ def prepare(owner, tree, walk, reserved, reserved_words):
                     owner.error(node,"Boolean word bit outside WordMemory image")
                 reserved_words.add(index)
         else:
-            kind,index = address(arg)
+            try:
+                kind,index = address(arg)
+            except CompileError as error:
+                owner.error(node, str(error).removeprefix("M200-E: "))
             if kind not in ("M", "I0.", *OUTPUT_BANKS, "S", "constant"):
                 owner.error(node,"use the configured native resource's typed methods for block properties")
             if kind == "M":
@@ -99,12 +102,15 @@ def declaration(owner,node,guard,global_scope):
     return False
 
 
-def operand(owner,node,action=None):
-    arg = text(owner,node)
+def operand(owner, argument, node, action=None):
+    arg = text(owner,argument)
     from .il import bit_operand
-    bit_operand(arg, action is not None and not (arg.startswith("%S") and arg[2:].isdigit()),
-                program=owner.lower.program)
-    validate_operand(owner.lower.program,arg,action)
+    try:
+        bit_operand(arg, action is not None and not (arg.startswith("%S") and arg[2:].isdigit()),
+                    program=owner.lower.program)
+        validate_operand(owner.lower.program,arg,action)
+    except CompileError as error:
+        owner.error(node, str(error).removeprefix("M200-E: "))
     if arg.startswith("%I0.") and ":" not in arg:
         owner.inputs.setdefault(int(arg[4:]), arg)
     elif arg[1:4] in OUTPUT_BANKS and ":" not in arg:
@@ -114,7 +120,7 @@ def operand(owner,node,action=None):
 
 
 def read(owner,args,node):
-    arg = operand(owner,args[0])
+    arg = operand(owner,args[0],node)
     # Read at the C++ evaluation point. Do not move hardware/system reads over
     # other operands, writes or a call into a preempting context.
     if owner.lower.guard is None:
@@ -130,7 +136,7 @@ def read(owner,args,node):
 
 def write(owner,name,args,node,guard):
     action = {"plc::write_bit":"ST","plc::set_bit":"S","plc::reset_bit":"R"}[name]
-    arg = operand(owner,args[0],action)
+    arg = operand(owner,args[0],node,action)
     value = boolean(owner.expr(args[1]))
     if action == "ST":
         owner.lower.assign(arg,value,guard)

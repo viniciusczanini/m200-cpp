@@ -1,0 +1,72 @@
+[
+  {
+    "label": "idle-at-declared-preset",
+    "mask": 0, "words": {"100": 0, "101": 0, "102": 2, "103": 0},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "start-read-and-qualification",
+    "mask": 16, "words": {"100": 0, "101": 0, "102": 2, "103": 0},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []
+  },
+  {
+    "label": "old-preset-not-ready-at-19ms",
+    "mask": 16, "words": {"100": 0, "101": 0, "102": 2, "103": 1},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "new-preset-arrives-at-old-deadline",
+    "mask": 100, "words": {"100": 4, "101": -32767, "102": 4, "103": 0},
+    "modbus_starts": [], "modbus_events": [{"transaction": 1, "action": "reply delivered", "reply": 1}]
+  },
+  {
+    "label": "held-done-does-not-rearm-again-at-same-time",
+    "mask": 32, "words": {"100": 4, "101": -32767, "102": 4, "103": 0},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "new-qualification-still-pending-at-39ms",
+    "mask": 32, "words": {"100": 4, "101": -32767, "102": 4, "103": 3},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "new-qualification-publishes-at-40ms",
+    "mask": 2147549231, "words": {"100": 4, "101": -32767, "102": 4, "103": 4},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "release-start-while-qualification-stays-enabled",
+    "mask": 2147549199, "words": {"100": 4, "101": -32767, "102": 4, "103": 4},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "new-request-keeps-active-image",
+    "mask": 2147549215, "words": {"100": 4, "101": -32767, "102": 4, "103": 4},
+    "modbus_starts": [{"link": "SL1", "id": 1}], "modbus_events": []
+  },
+  {
+    "label": "new-request-still-pending",
+    "mask": 2147549215, "words": {"100": 4, "101": -32767, "102": 4, "103": 4},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "shorter-preset-clears-active-image-and-requalifies",
+    "mask": 100, "words": {"100": 1, "101": 16386, "102": 1, "103": 0},
+    "modbus_starts": [], "modbus_events": [{"transaction": 2, "action": "reply delivered", "reply": 1}]
+  },
+  {
+    "label": "shorter-qualification-pending-at-9ms",
+    "mask": 32, "words": {"100": 1, "101": 16386, "102": 1, "103": 0},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "shorter-qualification-publishes-at-10ms",
+    "mask": 1073872940, "words": {"100": 1, "101": 16386, "102": 1, "103": 1},
+    "modbus_starts": [], "modbus_events": []
+  },
+  {
+    "label": "release-keeps-newly-qualified-image",
+    "mask": 1073872908, "words": {"100": 1, "101": 16386, "102": 1, "103": 1},
+    "modbus_starts": [], "modbus_events": []
+  }
+]

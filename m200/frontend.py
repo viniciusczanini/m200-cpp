@@ -6,10 +6,12 @@ import os
 import re
 import shutil
 import subprocess
+from bisect import bisect_right
 from pathlib import Path
 
 from .lower import Lowerer
 from .model import (
+    OUTPUT_BANK_SIZE,
     output_address,
     address,
     fail,
@@ -53,6 +55,9 @@ PACK_WRITES = {
 }
 
 SDK = Path(__file__).resolve().parents[1] / "sdk"
+FRONTEND_CLANG_OPTIONS = (
+    "-std=c++17", "-fsyntax-only", "-fno-exceptions", "-fno-rtti", "-I", str(SDK),
+)
 INDEXED_READS = {name + "_indexed": kind for name, kind in READS.items()}
 INDEXED_WRITES = {name + "_indexed": kind for name, kind in WRITES.items()}
 WRAPPERS = {
@@ -89,10 +94,62 @@ def source_location(node):
     return loc
 
 
+def pack_run_memory_resets(program, generated_origin):
+    """Compact generated zero initializers only after physical allocation."""
+    from .series_proof import accept_rewrite, prove_series
+
+    rungs = program.rungs
+    origins = program.metadata["rung_origins"]
+    prefix_end = next(
+        (i for i, origin in enumerate(origins) if origin != generated_origin), len(origins)
+    )
+    packed_rungs = []
+    validation = {}
+    index = 0
+    while index < prefix_end:
+        rung = rungs[index]
+        match = (
+            re.fullmatch(r"R %M([0-9]+)", rung[1])
+            if len(rung) == 2 and rung[0] == "LD %S13"
+            else None
+        )
+        if match is None or int(match[1]) % 8:
+            packed_rungs.append(rung)
+            index += 1
+            continue
+
+        start = int(match[1])
+        end = index + 1
+        while end < min(prefix_end, index + 16):
+            if rungs[end] != ["LD %S13", f"R %M{start + end - index}"]:
+                break
+            end += 1
+        original = rungs[index:end]
+        if len(original) > 1:
+            candidate = [["LD %S13", f"[%M{start}:{len(original)}:=0]"]]
+            if accept_rewrite(validation, prove_series(original, candidate), original, candidate):
+                packed_rungs.extend(candidate)
+                index = end
+                continue
+        packed_rungs.extend(original)
+        index = end
+
+    if validation:
+        program.metadata["memory_reset_translation_validation"] = validation
+    if len(packed_rungs) < prefix_end:
+        program.rungs = packed_rungs + rungs[prefix_end:]
+        program.metadata["rung_origins"] = [
+            dict(generated_origin) for _ in packed_rungs
+        ] + origins[prefix_end:]
+
+
 class Frontend:
-    def __init__(self, tree, path, *, tm3dq16t=False):
+    def __init__(self, tree, path, *, tm3dq16t=False, source_bytes=None):
         self.path = path
         self.tm3dq16t = tm3dq16t
+        if source_bytes is None:
+            source_bytes = path.read_bytes()
+        self.line_starts = [0] + [match.end() for match in re.finditer(rb"\r\n|\r|\n", source_bytes)]
         self.nodes = {n["id"]: n for n in walk(tree) if "id" in n}
         self.qualified = {}
 
@@ -142,6 +199,8 @@ class Frontend:
         self.inputs = {}
         self.outputs = {}
         self.init = []
+        self.native_output_image = False
+        self.source_run_objects = {}
         self.next_timer = 0
         self.timer_indices = set()
         self.communication_specs = {}
@@ -307,9 +366,9 @@ class Frontend:
     def location(self, node):
         loc = source_location(node)
         offset = loc.get("offset", 0)
-        text = self.path.read_text()
-        line = text.count("\n", 0, offset) + 1
-        column = offset - text.rfind("\n", 0, offset)
+        # Clang offsets count bytes. Keep the original encoding and line endings.
+        line = bisect_right(self.line_starts, offset)
+        column = offset - self.line_starts[line - 1] + 1
         return {"file": self.path.name, "line": line, "column": column}
 
     def const(self, node):
@@ -532,15 +591,41 @@ class Frontend:
     def packed_reference(self, bank, args, owner, kind, *, write=False):
         first = self.const(args[0])
         count = self.const(args[1])
-        if bank == "output" and first >= 16:
-            if not self.tm3dq16t:
-                self.error(owner, "TM3DQ16T expansion is required for output channels 16..31")
-            if not (write and kind == "i16" and (first, count) == (16, 16)):
-                self.error(owner, "packed TM3DQ16T output supports a 16-bit write starting at channel 16")
-            return EXPANSION_PACKED_OUTPUT, first, count
+        if bank == "output" and first >= 0 and count > 0:
+            last = first + count - 1
+            span = f"packed output span on channels {first}..{last}"
+            scalar_api = "plc::output" if write else "plc::output_state"
+            if last >= 2 * OUTPUT_BANK_SIZE:
+                self.error(owner, f"{span} is outside channels 0..{2 * OUTPUT_BANK_SIZE - 1}")
+            if last >= OUTPUT_BANK_SIZE and not self.tm3dq16t:
+                self.error(
+                    owner,
+                    f"{span} requires TM3DQ16T; the selected profile has channels 0..{OUTPUT_BANK_SIZE - 1}",
+                )
+            if first < OUTPUT_BANK_SIZE <= last:
+                self.error(
+                    owner,
+                    f"{span} crosses %Q0 and %Q1; the compiler supports one bank per packed operation. "
+                    f"Use {scalar_api} for individual channels.",
+                )
+            if first >= OUTPUT_BANK_SIZE:
+                address = f"{output_address(first)}:{count}"
+                if write and kind == "i16" and address == EXPANSION_PACKED_OUTPUT:
+                    return EXPANSION_PACKED_OUTPUT, first, count
+                alternative = (
+                    f"use {EXPANSION_PACKED_OUTPUT} through plc::write_output_bits_i16 or {scalar_api}"
+                    if write else f"use {scalar_api}"
+                )
+                operation = "write" if write else "read"
+                self.error(
+                    owner, f"packed {operation} of {address} is unsupported by the compiler; {alternative}"
+                )
         prefix = {"m": "M", "input": "I0.", "output": "Q0."}[bank]
         text = f"%{prefix}{first}:{count}"
-        bit_string(text, width=16 if kind == "i16" else 32)
+        try:
+            bit_string(text, width=16 if kind == "i16" else 32)
+        except CompileError as error:
+            self.error(owner, str(error).removeprefix("M200-E: "))
         if bank == "m" and first + count > (self.bit_count or 1024):
             self.error(owner, "bit string outside BitMemory image")
         return text, first, count
@@ -715,7 +800,14 @@ class Frontend:
             if key == "read_word_bit":
                 index = self.index(args[0], self.word_count or 8000, node)
                 bit = self.index(args[1], 16, node)
-                return f"%MW{index}:X{bit}"
+                word_bit = f"%MW{index}:X{bit}"
+                if self.lower.guard is None:
+                    return word_bit
+                # Negation, helper arguments and other consumers may load
+                # this value eagerly. Observe the word bit only on its path.
+                snapshot = self.lower.bit("guarded_word_bit")
+                self.lower.rung("LD " + self.lower.guard, "AND " + word_bit, "ST " + snapshot)
+                return snapshot
             if key in PACK_READS:
                 bank, typ = PACK_READS[key]
                 text, start, count = self.packed_reference(bank, args, node, typ)
@@ -1080,9 +1172,27 @@ class Frontend:
             return out
         self.error(node, "unsupported expression: " + str(kind))
 
+    def run_initializer(self, node, target, value, *, kind="variable"):
+        self.init.append((target, value))
+        if not node["type"]["qualType"].startswith("const "):
+            self.source_run_objects[node["name"]] = kind
+
     def declaration(self, node, guard=None, global_scope=False):
         if node.get("kind") != "VarDecl":
             self.error(node, "unsupported declaration")
+        if node["type"]["qualType"] == "plc::NativeOutputImage":
+            if not global_scope or node.get("storageClass") == "extern":
+                self.error(node, "NativeOutputImage must be defined at global scope")
+            if self.native_output_image:
+                self.error(node, "only one NativeOutputImage may be defined")
+            initializer = node.get("inner", [])
+            if len(initializer) > 1 or any(
+                child["kind"] not in ("InitListExpr", "CXXConstructExpr") or child.get("inner")
+                for child in initializer
+            ):
+                self.error(node, "NativeOutputImage only supports an empty initializer")
+            self.native_output_image = True
+            return
         if boolean_frontend.declaration(self, node, guard, global_scope):
             return
         if node["type"]["qualType"] in ("plc::WordMemory", "plc::BitMemory", "plc::ConstantMemory"):
@@ -1120,7 +1230,7 @@ class Frontend:
             if global_scope:
                 if value.code.startswith("%"):
                     self.error(node, "global numeric initializer must be a literal")
-                self.init.append((target, value))
+                self.run_initializer(node, target, value)
             else:
                 self.lower.assign(target, value, guard)
             return
@@ -1263,7 +1373,7 @@ class Frontend:
                         self.error(node, "Clock half-period must be positive")
                     second = timer_config("TON", duration, index + 1)
                     phase = self.lower.bit(node["name"] + "_phase", persistent=True)
-                    self.init.append((phase, "0"))
+                    self.run_initializer(node, phase, "0", kind="clock_phase")
                     self.instances[node["id"]] = (
                         kind,
                         (index, config, index + 1, second, phase),
@@ -1273,7 +1383,7 @@ class Frontend:
             else:
                 old = self.lower.bit(node["name"] + "_previous", persistent=True)
                 self.instances[node["id"]] = (kind, old)
-                self.init.append((old, "0"))
+                self.run_initializer(node, old, "0", kind="edge_history")
             return
         if typ not in ("bool", "const bool"):
             self.error(node, "only bool variables are supported in this prototype")
@@ -1288,7 +1398,7 @@ class Frontend:
             value = strip(initial[0])
             if value.get("kind") != "CXXBoolLiteralExpr":
                 self.error(node, "global bool initializers must be true or false")
-            self.init.append((target, "1" if value["value"] else "0"))
+            self.run_initializer(node, target, "1" if value["value"] else "0")
         else:
             self.lower.assign(
                 target, self.expr(initial[0], side_effect=guard is None or self.direct_timer_call(initial[0])), guard
@@ -1344,7 +1454,7 @@ class Frontend:
                 code = value.code if isinstance(value, Number) else value
                 if code.startswith("%"):
                     self.error(node, "global array initializers must be literals")
-                self.init.append((target, value))
+                self.run_initializer(node, target, value)
             else:
                 self.lower.assign(target, value, guard)
 
@@ -1659,7 +1769,7 @@ class Frontend:
         finally:
             self.lower.guard = old_guard
 
-    def compile(self):
+    def compile(self, *, optimize=True, share_temporaries=True):
         scans = []
         declarations = [
             n
@@ -1742,7 +1852,10 @@ class Frontend:
                 self.lower, self.inputs, self.outputs, self.active = saved
         # All bodies share one allocator and the MAST task's native I/Q images.
         # No leaf prefix/tail/finalize may create a second controller scan.
-        self.lower.materialize_constants = bool(self.subroutine_specs)
+        self.lower.materialize_constants = bool(self.subroutine_specs) and (
+            not optimize or self.boolean_config.native_expression_edges
+            or len(self.lower.storage.reserved["bit"]) < 1024
+        )
         for number, name, section, function in self.subroutine_specs.values():
             leaf_body = next(
                 n for n in function["inner"] if n["kind"] == "CompoundStmt"
@@ -1781,69 +1894,124 @@ class Frontend:
             self.lower.label(self.scan_exit)
         if self.comm_observed - self.calls:
             fail("communication status read without an unconditional update per scan")
-        from .io_lowering import initialization, reset_rungs
+        from .io_lowering import elide_proved_run_resets, prove_initial_run_reset_omissions, reset_rungs
 
-        required = (
-            set(self.outputs)
-            if self.subroutine_specs
-            else initialization(
-                self.lower.program.rungs,
-                self.outputs,
-                {v: k == "1" for k, v in self.lower.constants.items()},
-            )
+        isolated_master = self.boolean_config.input_image_stable
+        ton_indices = (
+            [index for index, timer in self.lower.program.timers.items() if timer.kind == "TON"]
+            if optimize and isolated_master
+            else ()
         )
-        # Configured Drum cams own cold/restart output values. Do not insert a
-        # RUN-entry reset that erases them on an unchanged step.
-        required -= {int(cam.output[4:]) for cfg in self.lower.program.drums.values() for cam in cfg.cams if cam.output.startswith("%Q0.")}
-        prefix = reset_rungs(required)
-        tail = []
-        self.lower.program.metadata["io_lowering"] = {
-            "mode": "native I/Q process images; isolated MAST" if self.boolean_config.input_image_stable else "explicit live-I evaluation snapshots; owning task adapter required",
-            "run_initialization_outputs": sorted(required),
-        }
-        prefix += self.lower.constant_rungs
+        prelude = list(self.lower.constant_rungs)
+        # These contacts declare an address extent for indexed operands. Keep
+        # the reference in IL without observing user data on entry to a scan.
         if self.word_count is not None:
             anchor = self.lower.bit("explicit_word_image_extent")
             extent = max(self.lower.used_words, default=self.word_count - 1)
-            prefix.append([f"LD [%MW{extent}=0]", "ST " + anchor])
+            prelude.append(["LD 0", f"AND [%MW{extent}=0]", "ST " + anchor])
         if self.bit_count is not None:
             anchor = self.lower.bit("explicit_bit_image_extent")
             extent = max(self.lower.used, default=self.bit_count - 1)
-            prefix.append([f"LD %M{extent}", "ST " + anchor])
+            prelude.append(["LD 0", f"AND %M{extent}", "ST " + anchor])
         for target, value in self.init:
             if isinstance(target, Number):
-                prefix.append(["LD %S13", "[" + target.code + ":=" + value.code + "]"])
+                prelude.append(["LD %S13", "[" + target.code + ":=" + value.code + "]"])
                 continue
-            prefix.append(
+            prelude.append(
                 ["LD %S13", "S " + target]
                 if value == "1"
                 else ["LD %S13", "R " + target]
             )
+        # Drum cams own their outputs through RUN and retain their step values.
+        owned = set(self.outputs) - {
+            int(cam.output[4:]) for cfg in self.lower.program.drums.values()
+            for cam in cfg.cams if cam.output.startswith("%Q0.")
+        }
+        if self.native_output_image:
+            owned.clear()
+        # The original C++ oracle needs source-level ownership, before the IL
+        # first-write proof can remove individual reset operations.
+        self.lower.program.metadata["source_run_initialization"] = {
+            "outputs": sorted(owned), "objects": self.source_run_objects,
+        }
+        scan_rungs = prelude + self.lower.program.rungs
+        required = owned
+        reset_validation = {}
+        prefix = reset_rungs(required, isolated_master=isolated_master, validation=reset_validation)
+
+        def adopt_run_resets(reduced, validation):
+            nonlocal required, prefix, reset_validation
+            if reduced == required:
+                return
+            reduced_validation = {}
+            reduced_prefix = reset_rungs(reduced, isolated_master=isolated_master, validation=reduced_validation)
+            # Every reset rung has two instructions. Losing full-bank
+            # packing can make a smaller reset set cost more to execute.
+            if len(reduced_prefix) > len(prefix):
+                validation["cost_rejection"] = {
+                    "retained_rungs": len(prefix), "candidate_rungs": len(reduced_prefix),
+                }
+                return
+            required, prefix, reset_validation = reduced, reduced_prefix, reduced_validation
+
+        initial_elision_validation = {}
+        if isolated_master and not self.subroutine_specs:
+            reduced = prove_initial_run_reset_omissions(
+                scan_rungs, owned, initial_elision_validation, ton_indices=ton_indices,
+            )
+            adopt_run_resets(reduced, initial_elision_validation)
+        if initial_elision_validation:
+            self.lower.program.metadata["initial_output_reset_elision_translation_validation"] = (
+                initial_elision_validation
+            )
+        elision_validation = {}
+        if optimize and isolated_master and not self.subroutine_specs:
+            reduced = elide_proved_run_resets(scan_rungs, required, elision_validation)
+            adopt_run_resets(reduced, elision_validation)
+        if elision_validation:
+            self.lower.program.metadata["output_reset_elision_translation_validation"] = elision_validation
+        if reset_validation:
+            self.lower.program.metadata["output_reset_translation_validation"] = reset_validation
+        prefix += prelude
+        tail = []
+        self.lower.program.metadata["io_lowering"] = {
+            "mode": "native I/Q process images; isolated MAST" if isolated_master else "explicit live-I evaluation snapshots; owning task adapter required",
+            "run_initialization_outputs": sorted(required),
+        }
         self.lower.program.rungs = prefix + self.lower.program.rungs + tail
+        generated_origin = {"generated": "input/output snapshot or RUN initialization"}
         self.lower.program.metadata["rung_origins"] = (
-            [
-                {"generated": "input/output snapshot or RUN initialization"}
-                for _ in prefix
-            ]
+            [dict(generated_origin) for _ in prefix]
             + self.lower.origins
             + [{"generated": "output commit"} for _ in tail]
         )
-        return self.lower.storage.finalize(self.lower.program, self.lower.constants)
+        program = self.lower.storage.finalize(
+            self.lower.program, self.lower.constants, optimize=optimize, share_temporaries=share_temporaries,
+            record_owned_bits=True,
+        )
+        if optimize and isolated_master and not program.subroutines:
+            from .emission_cleanup import join_run_packed_clears
+
+            pack_run_memory_resets(program, generated_origin)
+            join_run_packed_clears(program, generated_origin)
+        return program
 
 
-def compile_source(path, *, tm3dq16t=False):
+def compile_source(path, *, tm3dq16t=False, optimize=True, share_temporaries=True):
+    """Compile C++ with optional private-storage and emission rewrites.
+
+    Disabling these rewrites retains allocation and resource checks.
+    `share_temporaries=False` gives each frontend temporary its own storage.
+    Native project export still performs its own Ladder normalization.
+    """
     path = Path(path).resolve()
     compiler = os.environ.get("M200_CLANG") or shutil.which("clang++")
     if not compiler:
         fail("clang++ was not found; set M200_CLANG")
+    source_bytes = path.read_bytes()
     cmd = [
         compiler,
-        "-std=c++17",
-        "-fsyntax-only",
-        "-fno-exceptions",
-        "-fno-rtti",
-        "-I",
-        str(SDK),
+        *FRONTEND_CLANG_OPTIONS,
         "-Xclang",
         "-ast-dump=json",
         str(path),
@@ -1851,7 +2019,11 @@ def compile_source(path, *, tm3dq16t=False):
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
     if result.returncode:
         fail("Clang rejected C++:\n" + result.stderr)
-    program = Frontend(json.loads(result.stdout), path, tm3dq16t=tm3dq16t).compile()
+    if path.read_bytes() != source_bytes:
+        fail(f"{path.name}: source changed while Clang parsed it; retry with the saved file")
+    program = Frontend(
+        json.loads(result.stdout), path, tm3dq16t=tm3dq16t, source_bytes=source_bytes
+    ).compile(optimize=optimize, share_temporaries=share_temporaries)
     if program.subroutines:
         # Compile every registered leaf, including unused ones, through the same
         # closed context validator before returning a supposedly compiled IR.
@@ -1861,7 +2033,7 @@ def compile_source(path, *, tm3dq16t=False):
     program.metadata.update(
         {
             "source": path.name,
-            "source_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "source_sha256": hashlib.sha256(source_bytes).hexdigest(),
             "official_editor": "pending",
             "physical_plc": "pending",
         }

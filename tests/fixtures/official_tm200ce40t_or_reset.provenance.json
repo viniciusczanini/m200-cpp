@@ -1,0 +1,13 @@
+{
+  "sha256": "0f2b29b2814a406568339bb778f1ce85acd0e196f0d15f14c4de43aa6f380b67",
+  "cpu": "TM200CE40T",
+  "native_editor": "EcoStruxure Machine Expert Basic 1.4 build 484",
+  "acquisition": "IL-only reset rung converted to Ladder and saved by the native editor.",
+  "rung_index": 1,
+  "rung": ["LDN %I0.2", "OR %M0", "R %M1"],
+  "graph": {
+    "negated_contact": [0, 0, "Down, Left, Right"],
+    "normal_contact": [1, 0, "Up, Left"],
+    "reset_coil": [0, 10, "Left"]
+  }
+}

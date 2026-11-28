@@ -1,0 +1,5 @@
+[
+  {"request": "0200110010", "replies": [{"after_ms": 7, "pdu": "02023412"}]},
+  {"request": "0200110010", "replies": [{"after_ms": 100, "pdu": "02027856"}, {"after_ms": 134, "pdu": "02027856"}]},
+  {"request": "0200110010", "replies": [{"after_ms": 7, "pdu": "0202cdab"}]}
+]

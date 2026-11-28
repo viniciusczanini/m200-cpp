@@ -86,10 +86,9 @@ class GuardFusionTests(unittest.TestCase):
         guard = lower.copy("%I0.0", "captured_guard")
         self.pair(lower, guard, "[" + value.code + ">=0]")
         program = self.finish(lower)
-        # Native literal guard for the word snapshot and one fused
-        # input/comparison/output rung; no constant-memory setup/copies.
-        self.assertEqual(len(program.rungs), 2)
-        self.assertEqual(sum(map(len, program.rungs)), 5)
+        self.assertEqual(program.rungs, [["LD %I0.0", "AND [%MW0>=0]", "ST %Q0.0"]])
+        self.assertEqual(program.metadata["copy_fusion_translation_validation"]["proved"], 1)
+        self.assertEqual(program.metadata["word_capture_translation_validation"]["proved"], 1)
         for enabled, word, expected in [(0, -1, 0), (0, 1, 0), (1, -1, 0), (1, 1, 1)]:
             machine = Machine(program)
             machine.words[0] = word
