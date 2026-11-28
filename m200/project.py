@@ -10,6 +10,7 @@ import os
 import re
 import tempfile
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from pathlib import Path
 
 from .il import validate
@@ -103,7 +104,8 @@ def parse(path):
         fail("project XML must use UTF-8 encoding")
     if b"\x00" in data:
         fail("project XML must use UTF-8 encoding")
-    if b"<!DOCTYPE" in data.upper() or b"<!ENTITY" in data.upper():
+    upper = data.upper()
+    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
         fail("DTD/entity declarations are not supported")
     try:
         root = ET.fromstring(data)
@@ -476,16 +478,29 @@ def section_base(pous):
     return int(value)
 
 
+@dataclass(frozen=True)
+class _ProjectTemplate:
+    path: Path
+    root: ET.Element
+    tm3dq16t: bool
+
+
+def read_template(path):
+    """Validate one snapshot for hardware selection and project export."""
+    path = Path(path).resolve()
+    root = parse(path)
+    configuration(root, _check_unique=False)
+    return _ProjectTemplate(path, root, has_tm3dq16t(root))
+
+
 def template_tm3dq16t(path):
     """Read the same validated hardware profile used by the project writer."""
-    root = parse(path)
-    configuration(root)
-    return has_tm3dq16t(root)
+    return read_template(path).tm3dq16t
 
 
 def load_project(path):
     root = parse(path)
-    sw = configuration(root)
+    sw = configuration(root, _check_unique=False)
     p = Program(tm3dq16t=has_tm3dq16t(root))
     from .scalar_constants import read_configs as read_constants
     p.constants, constant_symbols = read_constants(root.find("SoftwareConfiguration"))
@@ -860,6 +875,7 @@ def _write_rung_body(rung, lines, items, explicit_descriptors=False):
 
 
 def write_project(program, template, destination):
+    """Write and return the program reimported from the validated candidate."""
     validate(program)
     cfg = boolean_config(program)
     if cfg.word_objects:
@@ -868,9 +884,13 @@ def write_project(program, template, destination):
         fail("indexed-bit functional-level mapping is unverified for SMBP")
     from .ladder_lowering import normalize
 
-    root = parse(template)
-    sw = configuration(root)
-    if program.tm3dq16t != has_tm3dq16t(root):
+    if isinstance(template, _ProjectTemplate):
+        root = copy.deepcopy(template.root)
+    else:
+        template = read_template(template)
+        root = template.root
+    sw = root.find("SoftwareConfiguration")
+    if program.tm3dq16t != template.tm3dq16t:
         fail("program and template hardware profiles differ for TM3DQ16T")
     _register_profile(program, root)
     from .rtc_xml import profile as rtc_profile
@@ -1074,7 +1094,7 @@ def write_project(program, template, destination):
     if full is not None:
         full.text = str(Path(destination).name)
     destination = Path(destination)
-    if destination.resolve() == Path(template).resolve():
+    if destination.resolve() == template.path:
         fail("output must differ from the template")
     ET.indent(root, space="  ")
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -1101,3 +1121,4 @@ def write_project(program, template, destination):
         ):
             fail("internal XML round trip changed program/configuration")
         os.replace(candidate, destination)
+    return loaded

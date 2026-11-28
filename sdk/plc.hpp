@@ -367,7 +367,9 @@ inline unsigned read_bits(int bank,int first,int count,int width){
     return result;
 }
 inline void write_bits(int bank,int first,int count,int width,unsigned value){
-    check_bit_region(bank,first,count,width);
+    const bool expansion_word =
+        bank == 2 && output_count == 32 && first == 16 && count == 16 && width == 16;
+    if (!expansion_word) check_bit_region(bank,first,count,width);
     bool* dest=bank==0?memory:outputs;
     for(int bit=0;bit<count;++bit)dest[first+bit]=((value>>bit)&1U)!=0;
 }

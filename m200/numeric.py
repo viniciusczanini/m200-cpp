@@ -20,7 +20,7 @@ from .conversions import NUMERIC_CONVERSIONS, evaluate_conversion, needs_word_sn
 from .communication import status_reference, NUM_FIELDS, NUM_REFERENCE, cpp_name
 from .communication_properties import property_reference, ENUMS, has_buffer_writes
 from .indexed import WORD_PATTERN, is_indexed, parse as parse_indexed
-from .bits import STRING_PATTERN, is_string, bit_string
+from .bits import EXPANSION_PACKED_OUTPUT, STRING_PATTERN, is_string, bit_string
 from .timers import (
     NUMERIC_PATTERN as TIMER_PATTERN,
     reference as timer_reference,
@@ -281,6 +281,13 @@ def operation(line):
     if is_string(target) or is_string(expression):
         source_string = is_string(expression)
         target_string = is_string(target)
+        if source_string and expression.startswith("%Q1."):
+            fail("packed TM3DQ16T output reads are not supported")
+        if target == EXPANSION_PACKED_OUTPUT and (
+            source_string
+            or (expression.startswith("%") and not re.fullmatch(r"%MW[0-9]+", expression))
+        ):
+            fail("packed TM3DQ16T output requires a 16-bit word or literal")
         if target_string:
             tb, ts, tl = bit_string(target, True)
             if source_string:

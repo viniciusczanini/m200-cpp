@@ -3,10 +3,11 @@
 import re
 from .model import fail
 
+EXPANSION_PACKED_OUTPUT = "%Q1.0:16"
 DEC = r"(?:0|[1-9][0-9]*)"
 WORD_BIT = re.compile(r"%MW(" + DEC + r"):X(" + DEC + r")")
-STRING_PATTERN = r"%(?:M" + DEC + r"|I0\." + DEC + r"|Q0\." + DEC + r"):" + DEC
-STRING = re.compile(r"%(M|I0\.|Q0\.)(" + DEC + r"):(" + DEC + r")")
+STRING_PATTERN = r"%(?:M" + DEC + r"|I0\." + DEC + r"|Q[01]\." + DEC + r"):" + DEC
+STRING = re.compile(r"%(M|I0\.|Q[01]\.)(" + DEC + r"):(" + DEC + r")")
 
 
 def word_bit(text):
@@ -25,7 +26,9 @@ def bit_string(text, writable=False, width=32):
     if not m:
         fail("unsupported bit string: " + text)
     bank, start, count = m[1], int(m[2]), int(m[3])
-    limit = {"M": 1024, "I0.": 24, "Q0.": 16}[bank]
+    if bank == "Q1." and text != EXPANSION_PACKED_OUTPUT:
+        fail("packed TM3DQ16T output must cover all 16 channels")
+    limit = {"M": 1024, "I0.": 24, "Q0.": 16, "Q1.": 16}[bank]
     if start % 8 or not 1 <= count <= min(width, 32) or start + count > limit:
         fail("bit string alignment/range exceeds target/carrier: " + text)
     if writable and bank == "I0.":

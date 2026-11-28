@@ -5,7 +5,7 @@ import re
 from .model import OUTPUT_BANK_SIZE, output_address
 
 Q = re.compile(r"%Q([01])\.(\d+)(?::(\d+))?")
-ASSIGN = re.compile(r"\[\s*(%Q0\.\d+(?::\d+)?)\s*:=\s*(.*?)\s*\]")
+ASSIGN = re.compile(r"\[\s*(%Q[01]\.\d+(?::\d+)?)\s*:=\s*(.*?)\s*\]")
 
 
 def refs(text):
@@ -68,7 +68,7 @@ def reset_rungs(channels):
     while remaining:
         start = min(remaining)
         count = 1
-        # Packed output operations remain limited to the native bank.
+        # Only the native bank supports arbitrary byte-aligned reset spans.
         if start < OUTPUT_BANK_SIZE and start % 8 == 0:
             while start + count < OUTPUT_BANK_SIZE and start + count in remaining:
                 count += 1

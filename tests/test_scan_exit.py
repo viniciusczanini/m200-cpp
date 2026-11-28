@@ -63,6 +63,29 @@ class ScanExitTests(unittest.TestCase):
         self.equivalent(program, frames, expected, source)
         return program
 
+    def test_last_scan_instructions_counts_only_the_selected_path(self):
+        machine = Machine(Program([
+            ["LD %I0.0", "JMPC %L0"],
+            ["LD 1", "ST %M0"],
+            ["%L0:", "LD 1", "ST %Q0.0"],
+        ]))
+        self.assertIsNone(machine.last_scan_instructions)
+        machine.step({0: True})
+        self.assertEqual(machine.last_scan_instructions, 4)
+        machine.step({0: False})
+        self.assertEqual(machine.last_scan_instructions, 6)
+
+    def test_last_scan_instructions_excludes_failed_scans(self):
+        machine = Machine(Program([
+            ["LD %I0.0", "ENDC"],
+            ["LD 1", "ST %Q0.0"],
+        ]), instruction_limit=3)
+        machine.step({0: True})
+        self.assertEqual(machine.last_scan_instructions, 2)
+        with self.assertRaisesRegex(CompileError, "execution limit exceeded"):
+            machine.step({0: False})
+        self.assertEqual(machine.last_scan_instructions, 2)
+
     def test_end_unconditionally_skips_subsequent_rungs_with_false_accumulator(self):
         self.equivalent(
             Program([["LD %I0.0", "ST %Q0.0", "LD 0", "END"], ["LD 1", "ST %Q0.1"]]),

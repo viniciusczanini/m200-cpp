@@ -121,7 +121,7 @@ Add the TM3DQ16T in the first local expansion position in Machine Expert Basic, 
 | 0–15 | `%Q0.0`–`%Q0.15`, built into the controller |
 | 16–31 | `%Q1.0`–`%Q1.15`, on the expansion |
 
-The Boolean address APIs also accept individual Q1 channels under this profile. Packed output instructions and special I/O features still use their existing supported profiles. The compiler rejects other expansion topologies and the use of Q1 channels without the module.
+The Boolean address APIs accept individual Q1 channels under this profile. To write all 16 expansion outputs at once, use `plc::write_output_bits_i16(16, 16, mask)`. This emits a single `%Q1.0:16` assignment for the bank. Bit 0 of the mask drives `%Q1.0` and bit 15 drives `%Q1.15`. Use `plc::output_state` to read individual expansion outputs. The compiler rejects packed regions that cross a bank boundary and the use of Q1 channels without the module.
 
 ```sh
 ./m200c compile show.cpp --template m200-with-tm3dq16t.smbp -o output/show

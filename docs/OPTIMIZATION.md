@@ -65,3 +65,21 @@ The frozen release passed **741 tests in 205.817 s, zero skips**, with 286 pinne
 Register calls use stable native I0 pins directly in the isolated MAST profile; mutable expressions remain captured before the update. Adjacent unconditional private i16 snapshots of a Register I/O word can feed a single immediate literal comparison directly. This narrow fusion requires exactly two references and excludes labels, SRs, indexing and word-bit shared views.
 
 Both changes correct real capacity failures: a full 1024-bit user image can still call a Register with native I0 pins, and a full 8000-word image can still compare a Register word without a scratch MW. Captured values that survive a later Register mutation remain stored. The unchanged dual FIFO/LIFO example drops from 34 rungs/80 IL, 3 M/1 MW to **22 rungs/56 IL, 1 M/0 MW**. Its two native sixteen-word queues are separate controller resources.
+
+## Radio 98 two-bank workload
+
+Run the benchmark with the `fontes` directory from the Radio 98 project:
+
+```sh
+python3 tests/stress/radio98.py /path/to/98-christmas-tree/research/clp-radio-98/fontes
+```
+
+The benchmark checks all 24,020 outputs of a complete show and the start of the next cycle against the exported Unity timeline. Its JSON includes input hashes, compile timings, SMBP bytes, native resource usage, and local IL counts through the generated and reimported SMBP. `Machine.last_scan_instructions` records the IL count of the last completed local step. The value is zero for a step in which the local machine is stopped.
+
+On the pinned Radio 98 C++ source, coalescing adjacent aligned literal word stores reduced the project from 3,528 rungs and 7,095 IL entries to **2,853 rungs and 5,745 IL entries**. Reusing validated project data in the CLI brought the median end-to-end compilation from **5.83 s to 3.76 s** on the measured Mac. Local peak instructions fell from **436 to 388** over the same timeline. Used M/MW cells remained at 2/10. The source and timeline hashes were identical in both runs.
+
+The word-store optimization applies to adjacent stores with identical stable guards in the isolated master scan. It retains the primary source origin, word order and bit patterns. Projects with subroutines or configured communication blocks retain separate stores. The benchmark's instruction counts describe the local model. The physical scan and cycle durations still need bench measurements.
+
+An alternating exporter A/B held the compact code generation fixed. Both paths wrote the same SMBP bytes. Over three runs each, the median end-to-end compile fell from 4.83 s to 3.36 s. The CLI selects the hardware profile and emits the project from one validated template snapshot. The writer validates a reimport of the finished project, which the CLI uses to report the actual exported resources.
+
+In a separate C++ variant, replacing the 16 expansion writes with `plc::write_output_bits_i16(16, 16, plc::read_word(5))` brought the project to 2,809 rungs and 5,657 IL entries. Over the same output timeline, median/p95 local IL dropped from 136 to 106 instructions per scan, with a peak of 356. The variant keeps the same timing oracle.

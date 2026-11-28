@@ -371,6 +371,8 @@ def to_cpp(program, *, _local_context=False):
                 if is_string(target):
                     bank, start, count = bit_string(target, True)
                     prefix = "m" if bank == "M" else "output"
+                    if bank in OUTPUT_BANKS:
+                        start = output_index(bank, start)
                     lines.append(
                         f"  if (accumulator) {{ plc::write_{prefix}_bits_{values[0].kind}({start},{count},{cpp(values[0])}); }}"
                     )

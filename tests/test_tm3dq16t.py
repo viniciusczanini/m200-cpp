@@ -7,9 +7,11 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 from m200.cli import main
+from m200.frontend import compile_source
 from m200.il import Machine
 from m200.model import CompileError, Program
 from m200.project import load_project, write_project
@@ -33,6 +35,80 @@ class ExpansionTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(EXPANSION.read_bytes()).hexdigest(), provenance["sha256"])
         self.assertEqual(Machine(load_project(EXPANSION)).step(), [False] * 32)
         self.assertEqual(Machine(load_project(NATIVE)).step(), [False] * 16)
+
+    def test_cli_writes_using_the_template_snapshot_that_selected_the_profile(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            template = root / "template.smbp"
+            template.write_bytes(EXPANSION.read_bytes())
+            source = root / "show.cpp"
+            source.write_text('#include "plc.hpp"\nvoid scan() { plc::output(31, true); }\n')
+            out = root / "out"
+
+            def compile_after_template_replacement(*args, **kwargs):
+                template.write_bytes(NATIVE.read_bytes())
+                return compile_source(*args, **kwargs)
+
+            with patch("m200.cli.compile_source", side_effect=compile_after_template_replacement):
+                status, _, error = cli("compile", source, "--template", template, "-o", out)
+
+            self.assertEqual(status, 0, error)
+            self.assertEqual(Machine(load_project(out / "program.smbp")).step(), [False] * 31 + [True])
+
+    def test_writer_returns_the_validated_serialized_program(self):
+        with tempfile.TemporaryDirectory() as temp:
+            destination = Path(temp) / "written.smbp"
+            # Writer canonicalizes the local negated literal contact to native LD 1.
+            input_program = Program([["LDN 0", "ST %Q0.0"]], tm3dq16t=True)
+            written = write_project(input_program, EXPANSION, destination)
+            self.assertIsInstance(written, Program)
+            self.assertEqual(written.rungs, [["LD 1", "ST %Q0.0"]])
+            self.assertEqual(written.as_dict(), load_project(destination).as_dict())
+
+    def test_packed_expansion_write_drives_all_channels_and_preserves_native_bank(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source, out, trace = root / "packed.cpp", root / "out", root / "trace.json"
+            source.write_text("""#include "plc.hpp"
+void scan() {
+    plc::i16 pattern = 21845;
+    if (plc::input(0)) pattern = -21846;
+    plc::write_output_bits_i16(16, 16, pattern);
+    plc::output(3, true);
+    plc::output(6, plc::output_state(16));
+    plc::output(7, plc::output_state(31));
+}
+""")
+            frames = [{}, {"0": True}, {}]
+            trace.write_text(json.dumps([{"inputs": row} for row in frames]))
+            status, _, error = cli("compile", source, "--template", EXPANSION, "-o", out)
+            self.assertEqual(status, 0, error)
+            program = load_project(out / "program.smbp")
+            packed = [line for rung in program.rungs for line in rung if line.startswith("[%Q1.0:16:=")]
+            self.assertEqual(len(packed), 1)
+            machine = Machine(program)
+            masks = [
+                sum(1 << i for i, bit in enumerate(machine.step(row)) if bit)
+                for row in frames
+            ]
+            self.assertEqual(masks, [0x55550048, 0xAAAA0088, 0x55550048])
+            status, _, error = cli("check", source, "--template", EXPANSION, "--trace", trace)
+            self.assertEqual(status, 0, error)
+
+    def test_packed_expansion_address_requires_the_exact_supported_profile(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "packed.cpp"
+            for options, statement in [
+                ({"tm3dq16t": False}, "plc::write_output_bits_i16(16,16,0);"),
+                ({"tm3dq16t": True}, "plc::write_output_bits_i16(8,16,0);"),
+                ({"tm3dq16t": True}, "plc::write_output_bits_i16(16,8,0);"),
+            ]:
+                with self.subTest(options=options, statement=statement):
+                    source.write_text(f'#include "plc.hpp"\nvoid scan(){{{statement}}}\n')
+                    with self.assertRaises(CompileError):
+                        compile_source(source, **options)
+            with self.assertRaises(CompileError):
+                Machine(Program([["LD 1", "[%Q1.0:16:=0]"]]))
 
     def test_complete_cli_flow_uses_both_banks(self):
         with tempfile.TemporaryDirectory() as temp:

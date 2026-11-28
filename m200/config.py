@@ -494,8 +494,9 @@ def has_tm3dq16t(root):
     return extensions is not None and len(extensions) != 0
 
 
-def configuration(root):
-    unique_tree(root)
+def configuration(root, *, _check_unique=True):
+    if _check_unique:
+        unique_tree(root)
     hw = root.find("HardwareConfiguration")
     fields(hw, {"Plc"})
     plc = hw.find("Plc")

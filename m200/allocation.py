@@ -17,11 +17,11 @@ from .edges import OPS as EDGE_OPS
 from .edge_functions import parse as expression_edge
 from .copy_fusion import fuse as fuse_copies
 from .dead_stores import eliminate as eliminate_dead_stores
-from .emission_cleanup import cleanup as cleanup_emission
+from .emission_cleanup import cleanup as cleanup_emission, join_literal_word_pairs
 
 REFERENCE = re.compile(r"%M(?:W|D|F)?[0-9]+")
 ASSIGNMENT = re.compile(
-    r"(?:OPER\s+)?\[\s*(" + NUM_REFERENCE + r"|%SW[0-9]+|%RTC[01]\.[A-Za-z]+|%SCH[0-9]+\.[A-Z]+|%DR[0-9]+\.S|%M(?:W|D|F)[0-9]+|%R[0-9]+\.(?:I|O)|%(?:TM|C)[0-9]+\.P|%(?:M[0-9]+|Q0\.[0-9]+):[0-9]+)(?:\[%MW[0-9]+\])?\s*:="
+    r"(?:OPER\s+)?\[\s*(" + NUM_REFERENCE + r"|%SW[0-9]+|%RTC[01]\.[A-Za-z]+|%SCH[0-9]+\.[A-Z]+|%DR[0-9]+\.S|%M(?:W|D|F)[0-9]+|%R[0-9]+\.(?:I|O)|%(?:TM|C)[0-9]+\.P|%(?:M[0-9]+|Q[01]\.[0-9]+):[0-9]+)(?:\[%MW[0-9]+\])?\s*:="
 )
 UNARY = re.compile(r"(?:OPER\s+)?\[\s*(?:INC|DEC)\s+(%M(?:W|D)[0-9]+)\s*\]")
 
@@ -371,6 +371,7 @@ class Storage:
                 constants,
                 REFERENCE,
             )
+            join_literal_word_pairs(program)
 
         def rewrite(text):
             return REFERENCE.sub(lambda m: names.get(m[0], m[0]), text)

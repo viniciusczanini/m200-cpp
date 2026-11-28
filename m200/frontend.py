@@ -25,7 +25,7 @@ from .modbus import ModbusConfig
 from .communication import KINDS, BOOL_FIELDS, NUM_FIELDS
 from .communication_properties import property_field, BUFFER_FIELDS
 from .indexed import is_indexed, is_bit_indexed
-from .bits import bit_string
+from .bits import EXPANSION_PACKED_OUTPUT, bit_string
 from .edges import API as EDGE_API
 from .edge_functions import API as EXPRESSION_API
 from . import boolean_frontend
@@ -92,6 +92,7 @@ def source_location(node):
 class Frontend:
     def __init__(self, tree, path, *, tm3dq16t=False):
         self.path = path
+        self.tm3dq16t = tm3dq16t
         self.nodes = {n["id"]: n for n in walk(tree) if "id" in n}
         self.qualified = {}
 
@@ -236,7 +237,9 @@ class Frontend:
                     self.index(args[1], 16, n)
                 if key in PACK_READS or key in PACK_WRITES:
                     bank, typ = (PACK_READS | PACK_WRITES)[key]
-                    _, start, count = self.packed_reference(bank, args, n, typ)
+                    _, start, count = self.packed_reference(
+                        bank, args, n, typ, write=key in PACK_WRITES
+                    )
                     if bank == "m":
                         reserved.update(range(start, start + count))
                 if key == "copy_m_bits":
@@ -526,9 +529,15 @@ class Frontend:
             return array.elements[index]
         return array_reference(self, array, subscript, env)
 
-    def packed_reference(self, bank, args, owner, kind):
+    def packed_reference(self, bank, args, owner, kind, *, write=False):
         first = self.const(args[0])
         count = self.const(args[1])
+        if bank == "output" and first >= 16:
+            if not self.tm3dq16t:
+                self.error(owner, "TM3DQ16T expansion is required for output channels 16..31")
+            if not (write and kind == "i16" and (first, count) == (16, 16)):
+                self.error(owner, "packed TM3DQ16T output supports a 16-bit write starting at channel 16")
+            return EXPANSION_PACKED_OUTPUT, first, count
         prefix = {"m": "M", "input": "I0.", "output": "Q0."}[bank]
         text = f"%{prefix}{first}:{count}"
         bit_string(text, width=16 if kind == "i16" else 32)
@@ -1498,7 +1507,7 @@ class Frontend:
                 return
             if key in PACK_WRITES:
                 bank, typ = PACK_WRITES[key]
-                text, start, count = self.packed_reference(bank, args, node, typ)
+                text, start, count = self.packed_reference(bank, args, node, typ, write=True)
                 value = expect(self.expr(args[2]), typ)
                 carrier = typ
                 # Literals are immutable and need no snapshot cell. Keep the

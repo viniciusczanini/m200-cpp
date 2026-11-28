@@ -24,7 +24,7 @@ from .timers import (
 )
 from .flow import JUMPS, ENDS, destinations, label_name, split_label
 from .native_logic import decode, STORES, OPEN, timer_index
-from .bits import is_string, references as bit_references, signed_pattern
+from .bits import EXPANSION_PACKED_OUTPUT, is_string, references as bit_references, signed_pattern
 from .edges import OPS as EDGE_OPS, BASE as EDGE_BASE, LOADS, operand as edge_operand
 from .edge_functions import parse as expression_edge
 from .boolean_banks import (
@@ -236,6 +236,8 @@ def _validate_flat(program, *, require_resource_use=True):
                 continue
             if op == "NUM":
                 target, name, values = instruction_operation(arg)
+                if target == EXPANSION_PACKED_OUTPUT and not program.tm3dq16t:
+                    fail("TM3DQ16T expansion is required for " + target)
                 if (
                     counter_reference(target, True)
                     and name == "copy"
@@ -348,6 +350,7 @@ class Machine:
             number: destinations(view) for number, view in context_views(program)
         }
         self.instruction_limit = instruction_limit
+        self.last_scan_instructions = None
         self.memory = [False] * 1024
         self.words = [0] * 8000
         self.index_error = False
@@ -751,6 +754,7 @@ class Machine:
             self.timer_event(timer_event)
         if not self.timer_control.running:
             self.advance_time(dt_ms)
+            self.last_scan_instructions = 0
             return list(self.outputs)
         pc = 0
         self.current_inputs = inputs
@@ -926,6 +930,7 @@ class Machine:
         self.now += dt_ms
         if master_cycle:
             self.first = False
+        self.last_scan_instructions = executed
         return list(self.outputs)
 
 

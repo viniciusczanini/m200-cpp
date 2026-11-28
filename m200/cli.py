@@ -12,7 +12,7 @@ from .frontend import compile_source
 from .il import Machine, validate, validate_frames
 from .model import CompileError, Program, fail
 from .native import run_native
-from .project import load_project, template_tm3dq16t, write_project
+from .project import load_project, read_template, template_tm3dq16t, write_project
 from .reverse import to_cpp
 from .jsonio import loads
 from .capabilities import summary as capability_summary, catalogue, lookup
@@ -131,14 +131,11 @@ def build_artifacts(program, output, template=None):
         (stage / "source-map.json").write_text(
             json.dumps(source_map(program), indent=2) + "\n"
         )
-        if template:
-            write_project(program, template, stage / "program.smbp")
         result = report(program)
         result["project_generated"] = bool(template)
         if template:
-            result["generated_project_resources"] = report(
-                load_project(stage / "program.smbp")
-            )["resources"]
+            generated = write_project(program, template, stage / "program.smbp")
+            result["generated_project_resources"] = report(generated)["resources"]
         result["artifacts"] = {
             f.name: hashlib.sha256(f.read_bytes()).hexdigest()
             for f in sorted(stage.iterdir())
@@ -387,7 +384,7 @@ def main(argv=None):
                     "write_output_bits_i32",
                     "copy_m_bits",
                 ],
-                "packed_bit_scope": "MW:X0..15 and M/I0/Q0 byte-aligned regions, length 1..32 within carrier/bank. Typed snapshots preserve aliases, neighbors and same-scan output image. Other banks, unequal/overlapping native string assignments and official acceptance remain gated/pending.",
+                "packed_bit_scope": "MW:X0..15 and M/I0/Q0 byte-aligned regions, length 1..32 within carrier/bank. Typed snapshots preserve aliases, neighbors and same-scan output image. The first-slot TM3DQ16T profile also supports a full 16-bit write to %Q1.0:16. Unequal/overlapping native string assignments remain gated.",
                 "array_indices": ["literal", "bool", "i16", "i32"],
                 "native_edge_contacts": {
                     "api": ["input_rising", "input_falling", "m_rising", "m_falling"],
@@ -488,11 +485,12 @@ def main(argv=None):
                 "official editor/PLC validation is pending; certification is unavailable"
             )
         if args.command == "compile":
+            template = read_template(args.template) if args.template else None
             p = compile_source(
-                args.source, tm3dq16t=bool(args.template and template_tm3dq16t(args.template))
+                args.source, tm3dq16t=bool(template and template.tm3dq16t)
             )
             validate(p)
-            result = build_artifacts(p, args.output, args.template)
+            result = build_artifacts(p, args.output, template)
             print(json.dumps(result, indent=2))
             return 0
         if args.command == "decompile":

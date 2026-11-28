@@ -8,6 +8,7 @@ from m200.frontend import compile_source
 from m200.il import Machine, validate
 from m200.model import CompileError, Program
 from m200.native import run_native
+from m200.project import load_project, write_project
 from m200.reverse import to_cpp
 from m200.numeric import Number, compare, comparison, memory_words_used
 from m200.scalar_numeric import Indeterminate
@@ -65,6 +66,47 @@ plc::output(1,plc::read_dword(2)==1065353216);
         )
         self.assertEqual(got[0][:2], [True, True])
         self.assertEqual(machine.words[:4], [2, 1, 0, 16256])
+
+    def test_guarded_adjacent_literal_words_share_one_assignment(self):
+        body = """void scan(){
+  if(plc::input(0)){
+    plc::write_word(4,21845);
+    plc::write_word(5,-21846);
+  }
+  plc::output(0,plc::read_dword(4)==-1431677611);
+}"""
+        frames = [{"inputs": {0: value}} for value in (False, True, False)]
+        machine, rows = self.equivalent(body, frames)
+        self.assertEqual([row[0] for row in rows], [False, True, True])
+        self.assertEqual(machine.words[4:6], [21845, 43690])
+
+        program = self.compile(body)
+        project = self.work / "packed-words.smbp"
+        write_project(program, Path(__file__).parent / "fixtures/synthetic.smbp", project)
+        imported = load_project(project)
+        stores = [
+            line for rung in imported.rungs for line in rung
+            if line.startswith(("[%MW4:=", "[%MW5:=", "[%MD4:="))
+        ]
+        self.assertEqual(len(stores), 1)
+        restored = Machine(imported)
+        self.assertEqual(
+            [restored.step(frame["inputs"])[0] for frame in frames], [False, True, True]
+        )
+        self.assertEqual(restored.words[4:6], [21845, 43690])
+
+    def test_separate_guards_and_intervening_word_reads_keep_source_order(self):
+        body = """void scan(){
+  if(plc::input(0)){plc::write_word(4,1);}
+  if(plc::input(1)){plc::write_word(5,2);}
+  plc::write_word(6,3);
+  plc::output(0,plc::read_word(7)==0);
+  plc::write_word(7,4);
+}"""
+        frames = [{"inputs": {1: True}}, {"inputs": {0: True}}]
+        machine, rows = self.equivalent(body, frames)
+        self.assertEqual([row[0] for row in rows], [True, False])
+        self.assertEqual(machine.words[4:8], [1, 2, 3, 4])
 
     def test_integer_boundaries_bit_logic_and_shifts(self):
         _, got = self.equivalent(

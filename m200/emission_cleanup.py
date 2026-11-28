@@ -3,6 +3,7 @@
 from collections import Counter
 import re
 
+from .bits import signed_pattern
 from .indexed import has_indexed
 from .edges import OPS as EDGE_OPS
 from .model import fail
@@ -132,3 +133,49 @@ def cleanup(program, registers, members, groups, names, constants, reference):
             "label_origins": label_origins,
             "method": "post-allocation physical identity plus virtual ownership; direct private scalars; no indexed/shared views or SR",
         }
+
+
+WORD_LITERAL = re.compile(r"\[%MW([0-9]{1,4}):=(-?[0-9]+)\]")
+WORD_PAIR_GUARD = re.compile(r"LD (?:1|%M[0-9]+)")
+
+
+def join_literal_word_pairs(program):
+    """Join adjacent literal stores from the same scan path into one MD write."""
+    if program.subroutines or program.communications:
+        return
+
+    rungs = program.rungs
+    origins = program.metadata.get("rung_origins")
+    if origins is not None and (
+        not isinstance(origins, list) or len(origins) != len(rungs)
+    ):
+        fail("invalid source map metadata")
+
+    joined, joined_origins = [], []
+    index = 0
+    while index < len(rungs):
+        first = rungs[index]
+        origin = origins[index] if origins is not None else None
+        if index + 1 < len(rungs) and len(first) == 2 and WORD_PAIR_GUARD.fullmatch(first[0]):
+            second = rungs[index + 1]
+            if len(second) == 2 and second[0] == first[0]:
+                low = WORD_LITERAL.fullmatch(first[1])
+                high = WORD_LITERAL.fullmatch(second[1])
+                if low and high:
+                    address = int(low[1])
+                    # A label on either rung breaks the pair. An aligned write
+                    # touches exactly the same two words, with no intervening read.
+                    if address % 2 == 0 and address < 7999 and int(high[1]) == address + 1:
+                        raw = (int(high[2]) << 16) | (int(low[2]) & 0xFFFF)
+                        first = [first[0], f"[%MD{address}:={signed_pattern(raw, 'i32')}]"]
+                        index += 1
+        joined.append(first)
+        if origins is not None:
+            joined_origins.append(origin)
+        index += 1
+
+    if len(joined) != len(rungs):
+        program.rungs = joined
+        if origins is not None:
+            program.metadata["rung_origins"] = joined_origins
+        program.metadata["literal_word_pairs_fused"] = len(rungs) - len(joined)
