@@ -139,6 +139,43 @@ void scan(){
             source,
         )
 
+    def test_initialize_controller_starts_with_fresh_edge_counters(self):
+        program, source = self.compile(
+            """void scan(){
+    if(plc::input_rising(0)) plc::inc_word(0);
+    if(plc::input_falling(0)) plc::inc_word(1);
+    if(plc::rising(0,plc::input(0))) plc::inc_word(2);
+    if(plc::falling(254,plc::input(0))) plc::inc_word(3);
+    if(plc::system(13)) plc::inc_word(4);
+    plc::output(0,plc::read_word_bit(0,0));
+    plc::output(1,plc::read_word_bit(1,0));
+    plc::output(2,plc::read_word_bit(2,0));
+    plc::output(3,plc::input(0));
+    plc::output(4,plc::read_word_bit(3,0));
+    plc::output(5,plc::read_word_bit(4,0));
+}
+"""
+        )
+        # Initialize Controller cleared the probe's user words in the official
+        # simulator. The host represents this with a fresh VM or SDK process
+        # that stays stopped until RUN admits its first master scan.
+        for phase, initial, active_outputs in (
+            ("before_initialize", 0, [[], [5], [0, 2, 3, 5], [0, 1, 2, 4, 5]]),
+            ("after_initialize", 1, [[], [2, 3, 5], [1, 2, 4, 5], [0, 1, 3, 4, 5]]),
+        ):
+            with self.subTest(phase=phase):
+                self.equivalent(
+                    program,
+                    [
+                        {"inputs": {0: initial}, "timer_event": "stop"},
+                        {"inputs": {0: initial}, "timer_event": "run"},
+                        {"inputs": {0: 1 - initial}},
+                        {"inputs": {0: initial}},
+                    ],
+                    [[output in row for output in range(6)] for row in active_outputs],
+                    source,
+                )
+
     def test_expression_sees_current_write_while_contact_uses_scan_boundary(self):
         p = Program(
             [

@@ -65,9 +65,20 @@ nor a `falling()` event on resumption. Ordinary transitions during RUN still
 produced both kinds of event.
 The VM and native SDK apply these rules at the first master scan following
 explicit `stop` and `run` events. An explicit task adapter must provide that
-boundary before resuming a task body. Cold and warm restart behavior,
-native M-edge history across STOP/RUN, and physical output fallback remain
-unverified.
+boundary before resuming a task body.
+
+The simulator's Initialize Controller command discarded the probe's user
+edge-counter words. After the explicit RUN command with I0.0 already high,
+%S13 and the first `rising()` event were observed. The native rising contact
+waited for a transition during RUN. The %S0 witness stayed clear in this probe.
+Stopping and relaunching the simulator also discarded the counters. Local
+tests represent Initialize Controller by creating a fresh VM or SDK process,
+followed by STOP and the first RUN scan.
+
+The editor compiled a read-only %S1 contact for TM200CE40T. Its value in the
+VM and SDK comes from the external Boolean provider. Warm restart with data
+restored after a power outage remains unverified. Native M-edge history across
+STOP/RUN and physical output fallback also remain unverified.
 
 Reverse uses actual opcodes/addresses/configuration, never an embedded C++ copy.
 Sources: local G=EIO0000003289.04 pp20,27,37–48,82–83;

@@ -85,6 +85,49 @@ void scan(){plc::BooleanStack s;plc::write_word(0,0);
         }
         self.both_cycles(request, [{"bits": [v]} for v in (True, True, False, False, False)])
 
+    def test_S1_exports_read_only_and_uses_the_host_provider(self):
+        program = self.compile("void scan(){plc::output(0,plc::system(1));}")
+        template = ROOT / "tests/fixtures/official_tm200ce40t_memory.smbp"
+        exported = write_project(program, template, self.work / "warm-bit.smbp")
+        self.assertEqual(exported.rungs, [["LD %S1", "ST %Q0.0"]])
+        for op in ("ST", "S", "R"):
+            with self.subTest(op=op), self.assertRaisesRegex(CompileError, "permission"):
+                validate(Program([["LD %I0.0", f"{op} %S1"]]))
+
+        warm_flag = False
+
+        def provider(action, address, value):
+            self.assertEqual((action, address, value), ("read_bit", "%S1", None))
+            return warm_flag
+
+        machine = Machine(exported, boolean_runtime=provider)
+        self.assertFalse(machine.step(timer_event="warm_restart")[0])
+        warm_flag = True
+        self.assertTrue(machine.step()[0])
+        with self.assertRaisesRegex(CompileError, "runtime adapter required for read_bit %S1"):
+            Machine(exported).step(timer_event="warm_restart")
+
+        harness = """#include <cstdio>
+#include <cstring>
+#define PLC_NATIVE
+#include SOURCE
+bool warm_flag=false;
+bool provider(const char* address,bool write,bool){
+    if(write||std::strcmp(address,"%S1"))__builtin_trap();
+    return warm_flag;
+}
+int main(){
+    plc::detail::boolean_bit_hook=provider;
+    plc::detail::timer_event(plc::detail::TimerEvent::warm_restart);
+    scan();
+    std::printf("%d\\n",plc::output_state(0));
+    warm_flag=true;
+    scan();
+    std::printf("%d\\n",plc::output_state(0));
+}
+""".replace("SOURCE", json.dumps(str(self.work / "source.cpp")))
+        self.assertEqual(run_sdk(ROOT, self.folder("warm-sdk"), harness), [[0], [1]])
+
     def test_nonmaster_calls_do_not_reapply_schedule_or_repeat_S13_init(self):
         request = {
             "source": """#include <plc.hpp>

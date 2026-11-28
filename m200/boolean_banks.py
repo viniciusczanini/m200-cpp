@@ -13,8 +13,8 @@ DEC = r"(?:0|[1-9][0-9]*)"
 WORD = re.compile(r"%(MW|SW|KW)(" + DEC + r")|%(IW|QW|IWS|QWS)(" + DEC + r")\.(" + DEC + r")")
 BIT = re.compile(r"(.+):X(" + DEC + r")")
 SYSTEM_BIT = re.compile(r"%S([0-9]+)")
-# P321-326. Undefined/reserved system objects are deliberately excluded.
-SYSTEM_READ = frozenset((0,4,5,6,7,9,10,11,12,13,15,16,17,18,19,20,21,22,23,28,33,38,39,49,50,51,52,59,66,75,90,91,92,93,94,96,101,102,103,104,106,107,109,110,111,112,113,114,115,116,119,124,125,126))
+# P321-326 and %S1 from Schneider FA374315 and the TM200CE40T editor test.
+SYSTEM_READ = frozenset((0,1,4,5,6,7,9,10,11,12,13,15,16,17,18,19,20,21,22,23,28,33,38,39,49,50,51,52,59,66,75,90,91,92,93,94,96,101,102,103,104,106,107,109,110,111,112,113,114,115,116,119,124,125,126))
 SYSTEM_CLEAR = frozenset((17,18,19,20,28,39))
 SYSTEM_WRITE = frozenset((0,9,33,38,49,50,51,59,66,90,91,93,94,101,102,103,104,106,107,109,110,111,112,113,114,115,116,124,125,126))
 # Grafcet S21/22/23 are readable here; their write context belongs to G07.
